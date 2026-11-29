@@ -54,7 +54,6 @@ src\
   Log.cs            — лог
 docs\
   tray-guide.png    — схема для README
-  release-notes-1.7.1.md
 tools\
   make-icon.ps1     — генерация app.ico
   make-tray-image.ps1 — схема трея
