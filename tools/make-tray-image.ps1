@@ -5,19 +5,19 @@ Add-Type -AssemblyName System.Drawing
 $root = Split-Path -Parent $PSScriptRoot
 $outDir = Join-Path $root "docs"
 New-Item -ItemType Directory -Force $outDir | Out-Null
-$out = Join-Path $outDir "tray.png"
+$out = Join-Path $outDir "tray-guide.png"
 
-$w = 1000
-$h = 240
+$w = 900
+$h = 180
 
 $bmp = New-Object System.Drawing.Bitmap($w, $h)
 $g = [System.Drawing.Graphics]::FromImage($bmp)
 $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
 $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::ClearTypeGridFit
-$g.Clear([System.Drawing.Color]::FromArgb(14, 16, 22))
+$g.Clear([System.Drawing.Color]::Transparent)
 
-function Brush($r, $gg, $b) {
-    New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb($r, $gg, $b))
+function Brush($r, $gg, $b, $a = 255) {
+    New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb($a, $r, $gg, $b))
 }
 
 function FontPx($size, $bold) {
@@ -36,79 +36,63 @@ function RoundRect($x, $y, $ww, $hh, $rad) {
     return $p
 }
 
-$titleFont = FontPx 22 $true
-$subFont = FontPx 14 $false
-$captionFont = FontPx 12 $false
+# Только панель трея: полоска, иконка и часы. Никаких подписей и лишних значков.
+$shadow = RoundRect 4 40 892 104 22
+$g.FillPath((Brush 0 0 0 70), $shadow)
 
-$g.DrawString("Где найти приложение", $titleFont, (Brush 235 238 245), 40, 28)
-$g.DrawString("Иконка VPN / Запрет — в трее Windows, рядом с часами", $subFont, (Brush 138 144 158), 40, 64)
+$bar = RoundRect 0 36 900 104 22
+$barGradient = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
+    [System.Drawing.PointF]::new(0, 36),
+    [System.Drawing.PointF]::new(0, 140),
+    [System.Drawing.Color]::FromArgb(26, 30, 39),
+    [System.Drawing.Color]::FromArgb(17, 20, 28))
+$g.FillPath($barGradient, $bar)
+$g.DrawPath((New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(44, 50, 66), 1.2)), $bar)
 
-$bar = RoundRect 40 130 920 72 14
-$g.FillPath((Brush 27 30 38), $bar)
-$barPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(45, 50, 62), 1.2)
-$g.DrawPath($barPen, $bar)
+# Подсветка иконки
+$g.FillEllipse((Brush 77 141 255 38), 594, 22, 132, 132)
 
-for ($i = 0; $i -lt 5; $i++) {
-    $x = 64 + $i * 44
-    $r = RoundRect $x 152 28 28 7
-    $g.FillPath((Brush 42 47 58), $r)
-    $g.DrawPath((New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(60, 66, 82), 1)), $r)
-    $g.FillEllipse((Brush 70 76 90), ($x + 9), 161, 10, 10)
-}
-
-$hl = RoundRect 720 140 72 72 16
-$g.FillPath((New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(35, 77, 141, 255))), $hl)
-$g.DrawPath((New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(140, 77, 141, 255), 1.6)), $hl)
-
-$tile = RoundRect 732 152 48 48 10
-$g.FillPath((Brush 21 24 32), $tile)
+$tile = RoundRect 616 54 68 68 16
+$g.FillPath((Brush 14 17 24), $tile)
+$g.DrawPath((New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(48, 56, 74), 1.2)), $tile)
 
 $shield = New-Object System.Drawing.Drawing2D.GraphicsPath
 $shield.AddPolygon([System.Drawing.PointF[]]@(
-    [System.Drawing.PointF]::new(756, 157),
-    [System.Drawing.PointF]::new(774, 164),
-    [System.Drawing.PointF]::new(774, 176),
-    [System.Drawing.PointF]::new(756, 195),
-    [System.Drawing.PointF]::new(738, 176),
-    [System.Drawing.PointF]::new(738, 164)
+    [System.Drawing.PointF]::new(650, 60),
+    [System.Drawing.PointF]::new(668, 68),
+    [System.Drawing.PointF]::new(668, 84),
+    [System.Drawing.PointF]::new(650, 116),
+    [System.Drawing.PointF]::new(632, 84),
+    [System.Drawing.PointF]::new(632, 68)
 ))
-$gradient = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
-    [System.Drawing.PointF]::new(0, 157),
-    [System.Drawing.PointF]::new(0, 195),
+$shieldGradient = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
+    [System.Drawing.PointF]::new(0, 60),
+    [System.Drawing.PointF]::new(0, 116),
     [System.Drawing.Color]::FromArgb(104, 170, 255),
     [System.Drawing.Color]::FromArgb(47, 98, 214))
-$g.FillPath($gradient, $shield)
+$g.FillPath($shieldGradient, $shield)
 
 $bolt = New-Object System.Drawing.Drawing2D.GraphicsPath
 $bolt.AddPolygon([System.Drawing.PointF[]]@(
-    [System.Drawing.PointF]::new(759, 163),
-    [System.Drawing.PointF]::new(748, 176),
-    [System.Drawing.PointF]::new(755, 176),
-    [System.Drawing.PointF]::new(752, 186),
-    [System.Drawing.PointF]::new(766, 171),
-    [System.Drawing.PointF]::new(759, 171)
+    [System.Drawing.PointF]::new(656, 70),
+    [System.Drawing.PointF]::new(638, 90),
+    [System.Drawing.PointF]::new(648, 90),
+    [System.Drawing.PointF]::new(644, 106),
+    [System.Drawing.PointF]::new(664, 84),
+    [System.Drawing.PointF]::new(654, 84)
 ))
-$g.FillPath((New-Object System.Drawing.SolidBrush([System.Drawing.Color]::White)), $bolt)
+$g.FillPath((Brush 255 255 255), $bolt)
 
-$labelFont = FontPx 13 $true
-$g.DrawString("VPN / Запрет", $labelFont, (Brush 120 170 255), 692, 98)
+$divider = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(40, 46, 60), 1)
+$g.DrawLine($divider, 736, 52, 736, 126)
 
-$arrowPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(120, 170, 255), 2)
-$arrowPen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
-$arrowPen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
-$g.DrawLine($arrowPen, 770, 120, 760, 138)
-$g.DrawLine($arrowPen, 760, 138, 753, 132)
-$g.DrawLine($arrowPen, 760, 138, 766, 131)
-
-$clockFont = FontPx 14 $true
-$dateFont = FontPx 9 $false
-$g.DrawString("12:00", $clockFont, (Brush 225 229 237), 862, 146)
-$g.DrawString("01.01.2026", $dateFont, (Brush 138 144 158), 862, 166)
-
-$g.DrawString("Клик по иконке → «Настройки»", $captionFont, (Brush 138 144 158), 40, 216)
+$clock = FontPx 20 $true
+$date = FontPx 10 $false
+$g.DrawString("12:00", $clock, (Brush 235 238 245), 762, 58)
+$g.DrawString("01.01.2026", $date, (Brush 138 144 158), 762, 88)
 
 $bmp.Save($out, [System.Drawing.Imaging.ImageFormat]::Png)
 $g.Dispose()
 $bmp.Dispose()
 
-Write-Host "Tray image written: $out"
+Write-Host "Tray guide written: $out"

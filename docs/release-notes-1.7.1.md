@@ -1,9 +1,9 @@
-> [!IMPORTANT]
+﻿> [!IMPORTANT]
 > ## ❗ ПРИЛОЖЕНИЕ СРАЗУ ПОЯВЛЯЕТСЯ В ТРЕЕ WINDOWS
 >
 > **Окно настроек не открывается автоматически, если включён запуск в трее. Ищите иконку щита возле часов. Клик по иконке → «Настройки».**
 >
-> ![Схема: иконка VPN / Запрет в трее Windows](https://raw.githubusercontent.com/ArezWorld/vpn-zapret-tray/main/docs/tray.png)
+> ![Схема: иконка VPN / Запрет в трее Windows](https://raw.githubusercontent.com/ArezWorld/vpn-zapret-tray/main/docs/tray-guide.png)
 
 ## Что исправлено в 1.7.1
 
