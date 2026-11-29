@@ -164,7 +164,7 @@ namespace VpnZapretTray
             };
             Controls.Add(_btnExit);
 
-            Label version = MakeLabel("v1.7.0", 212, 466, 136, 18, 8f, false, Color.FromArgb(96, 102, 116));
+            Label version = MakeLabel("v1.7.1", 212, 466, 136, 18, 8f, false, Color.FromArgb(96, 102, 116));
             version.TextAlign = ContentAlignment.MiddleCenter;
             Controls.Add(version);
         }

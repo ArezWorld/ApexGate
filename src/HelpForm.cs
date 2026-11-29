@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
@@ -74,7 +74,7 @@ namespace VpnZapretTray
             close.Click += delegate { Close(); };
             Controls.Add(close);
 
-            Label version = SettingsForm.MakeLabel("v1.7.0", 500, 616, 96, 18, 8f, false, Color.FromArgb(96, 102, 116));
+            Label version = SettingsForm.MakeLabel("v1.7.1", 500, 616, 96, 18, 8f, false, Color.FromArgb(96, 102, 116));
             version.TextAlign = ContentAlignment.MiddleRight;
             Controls.Add(version);
         }
@@ -140,7 +140,7 @@ namespace VpnZapretTray
             Body("Happ:\nhttps://github.com/Happ-proxy/happ-desktop/releases\n");
 
             Selection(8f, false, Color.FromArgb(96, 102, 116));
-            _text.AppendText("VPN / Запрет v1.7.0");
+            _text.AppendText("VPN / Запрет v1.7.1");
 
             _text.SelectionStart = 0;
             _text.SelectionLength = 0;

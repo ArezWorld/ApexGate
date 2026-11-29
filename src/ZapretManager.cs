@@ -377,6 +377,7 @@ namespace VpnZapretTray
             tail = Replace(tail, "%GameFilter%", gameTcp);
 
             tail = Regex.Replace(tail, "%[^%\\s]+%", "");
+            tail = UnescapeCarets(tail);
 
             List<string> tokens = Tokenize(tail);
             StringBuilder sb = new StringBuilder();
@@ -452,6 +453,27 @@ namespace VpnZapretTray
                 sb.Append(input.Substring(index, i - index));
                 sb.Append(to);
                 index = i + from.Length;
+            }
+            return sb.ToString();
+        }
+
+        // В .bat символы экранируются ^: например, --dpi-desync-fake-tls=^!
+        // означает пустой fake TLS и в winws должно уйти просто "!". Официальный
+        // service.bat делает то же самое.
+        private static string UnescapeCarets(string s)
+        {
+            StringBuilder sb = new StringBuilder(s.Length);
+            for (int i = 0; i < s.Length; i++)
+            {
+                if (s[i] == '^' && i + 1 < s.Length)
+                {
+                    sb.Append(s[i + 1]);
+                    i++;
+                }
+                else
+                {
+                    sb.Append(s[i]);
+                }
             }
             return sb.ToString();
         }

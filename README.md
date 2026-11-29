@@ -1,4 +1,4 @@
-# VPN / Запрет
+﻿# VPN / Запрет
 
 Переключатель между **Happ** (VPN) и **zapret-discord-youtube** (обход DPI) в системном трее Windows.
 
@@ -26,7 +26,7 @@
 
 ## Установка
 
-1. Скачайте `VpnZapretTray-1.7.0.zip` из раздела **Releases** и распакуйте в любую папку.
+1. Скачайте `VpnZapretTray-1.7.1.zip` из раздела **Releases** и распакуйте в любую папку.
 2. Запустите `VpnZapretTray.exe` и подтвердите запрос UAC.
 3. Откройте главное окно (если приложение стартует в трее — иконка в трее → «Настройки»).
 4. Нажмите шестерёнку → **«Настройки путей»** и укажите папку zapret и `Happ.exe`.
@@ -94,7 +94,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 powershell -ExecutionPolicy Bypass -File .\release.ps1
 ```
 
-Появится `VpnZapretTray-1.7.0.zip` в корне проекта.
+Появится `VpnZapretTray-1.7.1.zip` в корне проекта.
 
 Консольная проверка (пути, стратегии, версии) — `tools\selftest.exe`, результат пишется в `%APPDATA%\VpnZapretTray\selftest.txt`.
 
@@ -105,11 +105,11 @@ powershell -ExecutionPolicy Bypass -File .\release.ps1
 3. Для релиза поставьте тег и отправьте его:
 
 ```powershell
-git tag v1.7.0
-git push origin v1.7.0
+git tag v1.7.1
+git push origin v1.7.1
 ```
 
-GitHub Actions соберёт проект, создаст `VpnZapretTray-1.7.0.zip` и прикрепит его к релизу. При обычном push архив будет доступен в артефактах сборки.
+GitHub Actions соберёт проект, создаст `VpnZapretTray-1.7.1.zip` и прикрепит его к релизу. При обычном push архив будет доступен в артефактах сборки.
 
 ## Структура
 
