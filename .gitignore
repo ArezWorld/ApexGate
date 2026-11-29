@@ -1,0 +1,16 @@
+# Build output
+VpnZapretTray.exe
+VpnZapretTray.old.exe
+*.zip
+dist/
+
+# Dev tools (built separately)
+tools/*.exe
+tools/dev/*.exe
+
+# IDE
+.vs/
+*.user
+*.suo
+bin/
+obj/

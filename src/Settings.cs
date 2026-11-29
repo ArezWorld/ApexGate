@@ -1,0 +1,92 @@
+﻿using System;
+using System.IO;
+
+namespace VpnZapretTray
+{
+    public class Settings
+    {
+        public string ZapretPath = "";
+        public string Strategy = "";
+        public string HappPath = "";
+        public bool AutoConnectHapp = true;
+        public bool StartMinimized = false;
+        public bool HideHappWindow = true;
+
+        public static string DataDir
+        {
+            get
+            {
+                string dir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                    "VpnZapretTray");
+                try { Directory.CreateDirectory(dir); } catch { }
+                return dir;
+            }
+        }
+
+        public static string FilePath
+        {
+            get { return Path.Combine(DataDir, "settings.ini"); }
+        }
+
+        public static Settings Load()
+        {
+            Settings s = new Settings();
+
+            try
+            {
+                if (File.Exists(FilePath))
+                {
+                    foreach (string raw in File.ReadAllLines(FilePath))
+                    {
+                        string line = raw.Trim();
+                        if (line.Length == 0 || line.StartsWith("#") || line.StartsWith(";")) continue;
+
+                        int i = line.IndexOf('=');
+                        if (i <= 0) continue;
+
+                        string key = line.Substring(0, i).Trim();
+                        string val = line.Substring(i + 1).Trim();
+
+                        if (key.Equals("ZapretPath", StringComparison.OrdinalIgnoreCase)) s.ZapretPath = val;
+                        else if (key.Equals("Strategy", StringComparison.OrdinalIgnoreCase)) s.Strategy = val;
+                        else if (key.Equals("HappPath", StringComparison.OrdinalIgnoreCase)) s.HappPath = val;
+                        else if (key.Equals("AutoConnectHapp", StringComparison.OrdinalIgnoreCase)) s.AutoConnectHapp = val == "1";
+                        else if (key.Equals("StartMinimized", StringComparison.OrdinalIgnoreCase)) s.StartMinimized = val == "1";
+                        else if (key.Equals("HideHappWindow", StringComparison.OrdinalIgnoreCase)) s.HideHappWindow = val == "1";
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("Не удалось прочитать settings.ini: " + ex.Message);
+            }
+
+            if (string.IsNullOrEmpty(s.ZapretPath)) s.ZapretPath = Detect.ZapretDir();
+            if (string.IsNullOrEmpty(s.HappPath)) s.HappPath = Detect.HappExe();
+
+            return s;
+        }
+
+        public void Save()
+        {
+            try
+            {
+                using (StreamWriter w = new StreamWriter(FilePath, false, System.Text.Encoding.UTF8))
+                {
+                    w.WriteLine("# VPN / Запрет — настройки");
+                    w.WriteLine("ZapretPath=" + ZapretPath);
+                    w.WriteLine("Strategy=" + Strategy);
+                    w.WriteLine("HappPath=" + HappPath);
+                    w.WriteLine("AutoConnectHapp=" + (AutoConnectHapp ? "1" : "0"));
+                    w.WriteLine("StartMinimized=" + (StartMinimized ? "1" : "0"));
+                    w.WriteLine("HideHappWindow=" + (HideHappWindow ? "1" : "0"));
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Не удалось сохранить settings.ini", ex);
+            }
+        }
+    }
+}
