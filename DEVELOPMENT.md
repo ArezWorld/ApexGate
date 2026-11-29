@@ -1,4 +1,4 @@
-# Разработка
+﻿# Разработка
 
 Этот файл — для сборки, проверки и публикации. Пользователю достаточно [README](README.md).
 
@@ -53,10 +53,9 @@ src\
   Theme.cs          — оформление
   Log.cs            — лог
 docs\
-  tray-guide.png    — схема для README
+  tray-hint.png     — скриншот-подсказка для README
 tools\
   make-icon.ps1     — генерация app.ico
-  make-tray-image.ps1 — схема трея
   selftest.cs       — консольная проверка
   dev\              — вспомогательные UI-тесты (не входят в релиз)
 app.manifest        — requireAdministrator, DPI aware
