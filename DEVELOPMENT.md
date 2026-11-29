@@ -52,8 +52,6 @@ src\
   IconFactory.cs    — иконки трея
   Theme.cs          — оформление
   Log.cs            — лог
-docs\
-  tray-hint.png     — скриншот-подсказка для README
 tools\
   make-icon.ps1     — генерация app.ico
   selftest.cs       — консольная проверка
