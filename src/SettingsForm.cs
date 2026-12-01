@@ -164,7 +164,7 @@ namespace VpnZapretTray
             };
             Controls.Add(_btnExit);
 
-            Label version = MakeLabel("v1.7.1", 212, 466, 136, 18, 8f, false, Color.FromArgb(96, 102, 116));
+            Label version = MakeLabel("v1.7.2", 212, 466, 136, 18, 8f, false, Color.FromArgb(96, 102, 116));
             version.TextAlign = ContentAlignment.MiddleCenter;
             Controls.Add(version);
         }
@@ -307,27 +307,27 @@ namespace VpnZapretTray
             string zapret = UpdateChecker.GetZapretInstalled(_app.Zapret.Dir);
             string happ = UpdateChecker.GetHappInstalled(_app.Happ.ResolvePath());
 
-            SetVersionLabel(_lblZapretVersion, "Запрет", zapret, UpdateChecker.ZapretLatest, Theme.AccentZapret);
-            SetVersionLabel(_lblHappVersion, "Happ", happ, UpdateChecker.HappLatest, Theme.AccentVpn);
+            SetVersionLabel(_lblZapretVersion, "Запрет", zapret, UpdateChecker.ZapretLatest, Theme.AccentZapret, "");
+            SetVersionLabel(_lblHappVersion, "Happ", happ, UpdateChecker.HappLatest, Theme.AccentVpn, _app.Ping.Display);
         }
 
-        private static void SetVersionLabel(Label label, string name, string installed, string latest, Color accent)
+        private static void SetVersionLabel(Label label, string name, string installed, string latest, Color accent, string suffix)
         {
             if (string.IsNullOrEmpty(installed))
             {
-                label.Text = name + " —";
+                label.Text = name + " —" + suffix;
                 label.ForeColor = Theme.Muted;
                 return;
             }
 
             if (!string.IsNullOrEmpty(latest) && UpdateChecker.IsNewer(latest, installed))
             {
-                label.Text = name + " " + installed + " → " + latest;
+                label.Text = name + " " + installed + " → " + latest + suffix;
                 label.ForeColor = accent;
             }
             else
             {
-                label.Text = name + " " + installed;
+                label.Text = name + " " + installed + suffix;
                 label.ForeColor = Theme.Muted;
             }
         }
@@ -419,6 +419,7 @@ namespace VpnZapretTray
             _switch.Value = mode;
             _switch.Enabled = !busy;
             _switch.SetIndicators(zapretStatus == "работает", happStatus == "подключён");
+            UpdateVersions();
 
             _lblError.Text = error ?? "";
             _btnExit.Enabled = !busy;

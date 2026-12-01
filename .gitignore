@@ -1,6 +1,6 @@
-# Build output
+﻿# Build output
 VpnZapretTray.exe
-VpnZapretTray.old.exe
+VpnZapretTray.old*.exe
 *.zip
 dist/
 

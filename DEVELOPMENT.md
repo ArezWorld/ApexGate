@@ -43,6 +43,7 @@ src\
   LogoButton.cs     — кнопки-логотипы Z/H
   ZapretManager.cs  — служба zapret и разбор стратегий
   HappManager.cs    — управление Happ через deep links
+  PingMonitor.cs    — пинг текущего сервера Happ
   UpdateChecker.cs  — проверка версий
   ServiceApi.cs     — WinAPI для служб
   ProcessLauncher.cs— запуск Happ без прав администратора
@@ -83,8 +84,8 @@ Workflow `.github/workflows/build.yml` собирает проект на `windo
 ## Публикация
 
 ```powershell
-git tag v1.7.1
-git push origin v1.7.1
+git tag v1.7.2
+git push origin v1.7.2
 ```
 
 Тег должен совпадать с версией в `release.ps1`.

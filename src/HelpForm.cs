@@ -74,7 +74,7 @@ namespace VpnZapretTray
             close.Click += delegate { Close(); };
             Controls.Add(close);
 
-            Label version = SettingsForm.MakeLabel("v1.7.1", 500, 616, 96, 18, 8f, false, Color.FromArgb(96, 102, 116));
+            Label version = SettingsForm.MakeLabel("v1.7.2", 500, 616, 96, 18, 8f, false, Color.FromArgb(96, 102, 116));
             version.TextAlign = ContentAlignment.MiddleRight;
             Controls.Add(version);
         }
@@ -107,12 +107,13 @@ namespace VpnZapretTray
             Bullet("Запрет — включить обход DPI.");
             Bullet("Happ — включить VPN.");
             Bullet("Настройки — открыть главное окно.");
-            Bullet("Выключить — снять режим.\n");
+            Bullet("Выключить — снять режим.");
+            Bullet("У «Запрет» — стрелочка выбора стратегии; «← Назад» возвращает к меню.\n");
 
             Section("Главное окно");
             Bullet("Кнопки «Запрет», «Выкл», «Happ».");
             Bullet("Точка под кнопкой: зелёная — сервис реально работает.");
-            Bullet("Над кнопками — версии zapret и Happ.");
+            Bullet("Над кнопками — версии zapret и Happ; у Happ — пинг текущего сервера.");
             Bullet("«Стратегия» — какая схема zapret используется.");
             Bullet("Галочки: автоподключение Happ, скрывать окно Happ, автозапуск, старт в трее.");
             Bullet("«Выход» — закрыть приложение.\n");
@@ -140,7 +141,7 @@ namespace VpnZapretTray
             Body("Happ:\nhttps://github.com/Happ-proxy/happ-desktop/releases\n");
 
             Selection(8f, false, Color.FromArgb(96, 102, 116));
-            _text.AppendText("VPN / Запрет v1.7.1");
+            _text.AppendText("VPN / Запрет v1.7.2");
 
             _text.SelectionStart = 0;
             _text.SelectionLength = 0;

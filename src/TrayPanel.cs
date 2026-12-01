@@ -1,4 +1,5 @@
-using System;
+﻿using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
@@ -18,6 +19,8 @@ namespace VpnZapretTray
         private bool _busy;
         private string _hint = "";
         private string _serverName = "";
+        private ContextMenuStrip _strategyMenu;
+        private Point _returnLocation;
         private int _hover = -1;
 
         public DateTime LastHideTime = DateTime.MinValue;
@@ -219,6 +222,103 @@ namespace VpnZapretTray
                 Theme.DrawText(g, text, font, color,
                     new RectangleF(24, top, W - 34, RowH), StringAlignment.Near, StringAlignment.Center);
             }
+
+            if (index == 0)
+                DrawChevron(g, W - 24f, top + RowH / 2f, hover ? Theme.Text : Theme.Muted);
+
+            if (index == 1 && _app.Ping.LastPing > 0)
+            {
+                using (Font pingFont = Theme.FontPx(9.5f, false))
+                {
+                    Theme.DrawText(g, _app.Ping.LastPing + " мс", pingFont, Theme.Good,
+                        new RectangleF(W - 88, top, 72, RowH), StringAlignment.Far, StringAlignment.Center);
+                }
+            }
+        }
+
+        private void ShowStrategyMenu(int top)
+        {
+            if (_strategyMenu != null)
+            {
+                _strategyMenu.Dispose();
+                _strategyMenu = null;
+            }
+
+            ContextMenuStrip menu = new ContextMenuStrip();
+            menu.Renderer = new ToolStripProfessionalRenderer(new DarkMenuColors());
+            menu.ShowImageMargin = false;
+            menu.BackColor = Theme.BgSoft;
+            menu.ForeColor = Theme.Text;
+            menu.Font = new Font("Segoe UI", 9.5f);
+
+            ToolStripMenuItem back = new ToolStripMenuItem("←  Назад");
+            back.ForeColor = Theme.Text;
+            back.Click += delegate
+            {
+                menu.Close();
+                ShowPanelAgain();
+            };
+            menu.Items.Add(back);
+            menu.Items.Add(new ToolStripSeparator());
+
+            string current = Path.GetFileNameWithoutExtension(_app.Settings.Strategy ?? "");
+            List<string> strategies = _app.Zapret.ListStrategies();
+
+            if (strategies.Count == 0)
+            {
+                ToolStripMenuItem empty = new ToolStripMenuItem("Стратегии не найдены");
+                empty.Enabled = false;
+                menu.Items.Add(empty);
+            }
+            else
+            {
+                foreach (string file in strategies)
+                {
+                    string name = Path.GetFileNameWithoutExtension(file);
+                    ToolStripMenuItem item = new ToolStripMenuItem((name == current ? "✓  " : "    ") + name);
+                    item.ForeColor = Theme.Text;
+                    item.Click += delegate { ApplyStrategy(name); };
+                    menu.Items.Add(item);
+                }
+            }
+
+            _strategyMenu = menu;
+            Point screen = PointToScreen(new Point(Ui.S(W - 30), Ui.S(top)));
+            _returnLocation = Location;
+            Hide();
+            menu.Show(screen);
+        }
+
+        private void ShowPanelAgain()
+        {
+            Location = _returnLocation;
+            Show();
+            BringToFront();
+            Activate();
+        }
+
+        private void ApplyStrategy(string name)
+        {
+            _app.Settings.Strategy = name + ".bat";
+            _app.SaveSettings();
+
+            if (_app.CurrentMode == Mode.Zapret)
+                _app.SetMode(Mode.Zapret);
+        }
+
+        private static void DrawChevron(Graphics g, float cx, float cy, Color color)
+        {
+            using (Pen p = new Pen(color, 1.6f))
+            {
+                p.StartCap = LineCap.Round;
+                p.EndCap = LineCap.Round;
+                g.DrawLines(p, new PointF[]
+                {
+                    new PointF(cx - 3.5f, cy - 5f),
+                    new PointF(cx + 2.5f, cy),
+                    new PointF(cx - 3.5f, cy + 5f)
+                });
+            }
         }
 
         private static int HitTest(float x, float y)
@@ -267,8 +367,15 @@ namespace VpnZapretTray
             if (e.Button != MouseButtons.Left) return;
             if (_busy) return;
 
-            int index = HitTest(e.X / Ui.Scale, e.Y / Ui.Scale);
+            float logicalX = e.X / Ui.Scale;
+            int index = HitTest(logicalX, e.Y / Ui.Scale);
             if (index < 0) return;
+
+            if (index == 0 && logicalX >= W - 50)
+            {
+                ShowStrategyMenu(RowTop(0));
+                return;
+            }
 
             Hide();
 
@@ -289,5 +396,22 @@ namespace VpnZapretTray
                 if (_mode != Mode.Off) _app.SetMode(Mode.Off);
             }
         }
+    }
+
+    internal class DarkMenuColors : ProfessionalColorTable
+    {
+        public override Color ToolStripDropDownBackground { get { return Theme.BgSoft; } }
+        public override Color ImageMarginGradientBegin { get { return Theme.BgSoft; } }
+        public override Color ImageMarginGradientMiddle { get { return Theme.BgSoft; } }
+        public override Color ImageMarginGradientEnd { get { return Theme.BgSoft; } }
+        public override Color MenuBorder { get { return Theme.Border; } }
+        public override Color MenuItemBorder { get { return Theme.CardHover; } }
+        public override Color MenuItemSelected { get { return Theme.CardHover; } }
+        public override Color MenuItemSelectedGradientBegin { get { return Theme.CardHover; } }
+        public override Color MenuItemSelectedGradientEnd { get { return Theme.CardHover; } }
+        public override Color MenuItemPressedGradientBegin { get { return Theme.CardHover; } }
+        public override Color MenuItemPressedGradientEnd { get { return Theme.CardHover; } }
+        public override Color SeparatorDark { get { return Theme.Border; } }
+        public override Color SeparatorLight { get { return Theme.Border; } }
     }
 }

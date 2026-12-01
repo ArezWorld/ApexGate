@@ -10,6 +10,7 @@ namespace VpnZapretTray
         private readonly Settings _settings;
         private readonly ZapretManager _zapret;
         private readonly HappManager _happ;
+        private readonly PingMonitor _ping;
         private readonly IconFactory _icons;
         private readonly NotifyIcon _notify;
         private readonly TrayPanel _panel;
@@ -31,6 +32,7 @@ namespace VpnZapretTray
             _settings = Settings.Load();
             _zapret = new ZapretManager(_settings);
             _happ = new HappManager(_settings);
+            _ping = new PingMonitor(_happ);
 
             _zapret.EnsureStrategy();
             _settings.Save();
@@ -76,6 +78,11 @@ namespace VpnZapretTray
         public HappManager Happ
         {
             get { return _happ; }
+        }
+
+        public PingMonitor Ping
+        {
+            get { return _ping; }
         }
 
         public Mode CurrentMode
@@ -207,10 +214,14 @@ namespace VpnZapretTray
             try { happStatus = _happ.GetStatusText(); }
             catch (Exception ex) { Log.Warn("Статус Happ: " + ex.Message); }
 
+            try { _ping.Tick(happStatus == "подключён"); }
+            catch { }
+
             try { _notify.Icon = _icons.Get(_mode); }
             catch { }
 
             string tip = "VPN/Запрет: " + ModeInfo.Short(_mode);
+            if (_mode == Mode.Vpn && _ping.LastPing > 0) tip += " · " + _ping.LastPing + " мс";
             if (_busy) tip = "Переключаю…";
             _notify.Text = Shorten(tip, 63);
 

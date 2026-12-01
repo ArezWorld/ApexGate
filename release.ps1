@@ -1,7 +1,7 @@
 ﻿$ErrorActionPreference = "Stop"
 
 $root = $PSScriptRoot
-$version = "1.7.1"
+$version = "1.7.2"
 
 & (Join-Path $root "build.ps1")
 
