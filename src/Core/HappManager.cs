@@ -4,6 +4,7 @@ using System.IO;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Threading;
 using Microsoft.Win32;
 
@@ -80,14 +81,15 @@ namespace VpnZapretTray
         }
 
         /// <summary>
-        /// VPN считается включённым, когда работает ядро Happ (xray/sing-box/tun2proxy),
-        /// слушается локальный SOCKS-порт или поднят TUN-адаптер с рабочим IP.
+        /// VPN считается включённым, когда работает ядро Happ (xray/sing-box/tun2proxy)
+        /// или SOCKS-порт принадлежит процессу Happ. Порт 10808 сам по себе не признак:
+        /// его использует и v2rayN.
         /// </summary>
         public bool IsTunnelUp()
         {
             if (HasCoreProcess()) return true;
-            if (IsSocksListening()) return true;
-            if (HasTunnelAdapter()) return true;
+            if (IsSocksOwnedByHapp()) return true;
+            if (HasHappTunnelAdapter()) return true;
             return false;
         }
 
@@ -125,16 +127,24 @@ namespace VpnZapretTray
             return false;
         }
 
-        private bool IsSocksListening()
+        private bool IsSocksOwnedByHapp()
         {
             try
             {
-                IPGlobalProperties ip = IPGlobalProperties.GetIPGlobalProperties();
+                int pid;
+                if (!TryGetTcpListenerPid(10808, out pid)) return false;
+                if (pid <= 0) return false;
 
-                foreach (IPEndPoint c in ip.GetActiveTcpListeners())
+                using (Process p = Process.GetProcessById(pid))
                 {
-                    if (c.Port == 10808)
-                        return true;
+                    string path = null;
+                    try { path = p.MainModule.FileName; } catch { }
+                    if (path == null) return false;
+
+                    string dir = HappDir;
+                    if (dir != null && path.StartsWith(dir, StringComparison.OrdinalIgnoreCase)) return true;
+                    if (path.IndexOf("FlyFrogLLC", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+                    return path.IndexOf("\\Happ\\", StringComparison.OrdinalIgnoreCase) >= 0;
                 }
             }
             catch { }
@@ -142,7 +152,7 @@ namespace VpnZapretTray
             return false;
         }
 
-        private bool HasTunnelAdapter()
+        private bool HasHappTunnelAdapter()
         {
             try
             {
@@ -154,10 +164,8 @@ namespace VpnZapretTray
                     string name = ni.Name ?? "";
 
                     bool tunnel =
-                        desc.IndexOf("Wintun", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                        desc.IndexOf("TAP-Windows", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                        desc.IndexOf("Happ", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                        name.IndexOf("happ-tun", StringComparison.OrdinalIgnoreCase) >= 0;
+                        name.IndexOf("happ-tun", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        desc.IndexOf("Happ", StringComparison.OrdinalIgnoreCase) >= 0;
 
                     if (!tunnel) continue;
 
@@ -182,6 +190,72 @@ namespace VpnZapretTray
                 }
             }
             catch { }
+
+            return false;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MIB_TCPROW_OWNER_PID
+        {
+            public uint state;
+            public uint localAddress;
+            public uint localPort;
+            public uint remoteAddress;
+            public uint remotePort;
+            public uint owningPid;
+        }
+
+        [DllImport("iphlpapi.dll", SetLastError = true)]
+        private static extern int GetExtendedTcpTable(IntPtr table, ref int size,
+            bool order, int addressFamily, int tableClass, int reserved);
+
+        private static bool TryGetTcpListenerPid(int port, out int pid)
+        {
+            pid = 0;
+
+            const int AF_INET = 2;
+            const int TCP_TABLE_OWNER_PID_LISTENER = 3;
+            const int ERROR_INSUFFICIENT_BUFFER = 122;
+
+            int size = 0;
+            int result = GetExtendedTcpTable(IntPtr.Zero, ref size, false, AF_INET,
+                TCP_TABLE_OWNER_PID_LISTENER, 0);
+
+            if (result != ERROR_INSUFFICIENT_BUFFER || size <= 0) return false;
+
+            IntPtr table = Marshal.AllocHGlobal(size);
+
+            try
+            {
+                result = GetExtendedTcpTable(table, ref size, false, AF_INET,
+                    TCP_TABLE_OWNER_PID_LISTENER, 0);
+
+                if (result != 0) return false;
+
+                int count = Marshal.ReadInt32(table, 0);
+                int rowSize = Marshal.SizeOf(typeof(MIB_TCPROW_OWNER_PID));
+                int offset = 4;
+
+                for (int i = 0; i < count; i++)
+                {
+                    MIB_TCPROW_OWNER_PID row = (MIB_TCPROW_OWNER_PID)Marshal.PtrToStructure(
+                        new IntPtr(table.ToInt64() + offset), typeof(MIB_TCPROW_OWNER_PID));
+
+                    int rowPort = (int)(((row.localPort & 0xFF) << 8) | ((row.localPort >> 8) & 0xFF));
+
+                    if (rowPort == port && row.owningPid > 0)
+                    {
+                        pid = (int)row.owningPid;
+                        return true;
+                    }
+
+                    offset += rowSize;
+                }
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(table);
+            }
 
             return false;
         }

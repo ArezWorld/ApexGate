@@ -4,6 +4,8 @@ using System.IO;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 
 namespace VpnZapretTray
@@ -11,7 +13,7 @@ namespace VpnZapretTray
     /// <summary>
     /// Управление v2rayN: запуск от имени ApexGate (уже elevated), ожидание TUN xray_tun,
     /// проверка SOCKS 10808 и выходного IP, аккуратное закрытие процесса.
-    /// Профиль и настройки v2rayN не изменяются.
+    /// Профиль v2rayN не меняется; при необходимости включается только флаг EnableTun.
     /// </summary>
     public class V2rayNManager
     {
@@ -104,13 +106,18 @@ namespace VpnZapretTray
 
             if (IsRunning())
             {
-                if (IsTunUp()) return;
+                if (IsTunUp())
+                {
+                    HideRunningWindows();
+                    return;
+                }
 
                 Log.Info("v2rayN: процесс есть, но TUN не поднят — перезапуск");
                 Stop();
             }
 
             WaitTunGone(3000);
+            EnsureTunEnabled();
 
             Log.Info("v2rayN: запуск " + path);
 
@@ -118,10 +125,82 @@ namespace VpnZapretTray
             psi.WorkingDirectory = Path.GetDirectoryName(path);
             psi.UseShellExecute = false;
             psi.CreateNoWindow = false;
+            psi.WindowStyle = ProcessWindowStyle.Minimized;
 
-            Process.Start(psi);
+            Process process = Process.Start(psi);
+
+            // v2rayN должен работать из трея, а не открывать окно на весь экран.
+            HideMainWindow(process);
 
             WaitReady(30000);
+            HideMainWindow(process);
+        }
+
+        /// <summary>
+        /// Включает EnableTun в guiNConfig.json. Меняется только этот флаг,
+        /// профиль/сервер/UUID не трогаются. Перед изменением делается бэкап.
+        /// </summary>
+        private void EnsureTunEnabled()
+        {
+            try
+            {
+                string dir = Dir;
+                if (string.IsNullOrEmpty(dir)) return;
+
+                string config = Path.Combine(Path.Combine(dir, "guiConfigs"), "guiNConfig.json");
+                if (!File.Exists(config)) return;
+
+                string text = File.ReadAllText(config);
+                Match match = Regex.Match(text, "\"EnableTun\"\\s*:\\s*false",
+                    RegexOptions.IgnoreCase);
+
+                if (!match.Success) return;
+
+                string backup = config + ".apexgate.bak";
+                if (!File.Exists(backup))
+                    File.Copy(config, backup, false);
+
+                text = text.Substring(0, match.Index) +
+                       "\"EnableTun\": true" +
+                       text.Substring(match.Index + match.Length);
+
+                File.WriteAllText(config, text, new UTF8Encoding(false));
+                Log.Info("v2rayN: EnableTun включён (guiNConfig.json)");
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("v2rayN: не удалось включить EnableTun: " + ex.Message);
+            }
+        }
+
+        private static void HideMainWindow(Process process)
+        {
+            if (process == null) return;
+
+            for (int i = 0; i < 20; i++)
+            {
+                try { process.Refresh(); } catch { }
+                if (process.HasExited) return;
+
+                IntPtr handle = process.MainWindowHandle;
+                if (handle != IntPtr.Zero)
+                {
+                    try { Native.ShowWindow(handle, 0); } catch { } // SW_HIDE
+                    return;
+                }
+
+                Thread.Sleep(200);
+            }
+        }
+
+        private static void HideRunningWindows()
+        {
+            foreach (Process p in Process.GetProcessesByName(ProcessName))
+            {
+                try { HideMainWindow(p); }
+                catch { }
+                finally { p.Dispose(); }
+            }
         }
 
         /// <summary>

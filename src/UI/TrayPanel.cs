@@ -233,7 +233,7 @@ namespace VpnZapretTray
             if (index == 0)
                 Theme.Chevron(g, W - 24f, top + RowH / 2f, hover ? Theme.Text : Theme.Muted, false, 4.5f);
 
-            if (index == 1 && _app.Ping.LastPing > 0)
+            if (index == 1 && _mode == Mode.Vpn && _app.Ping.LastPing > 0)
             {
                 Theme.DrawText(g, _app.Ping.LastPing + " мс", _pingFont, Theme.Good,
                     new RectangleF(W - 88, top, 72, RowH), StringAlignment.Far, StringAlignment.Center);

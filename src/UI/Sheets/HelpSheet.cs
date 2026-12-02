@@ -106,7 +106,7 @@ namespace VpnZapretTray
             Body("v2rayN:\nhttps://github.com/2dust/v2rayN/releases\n");
 
             Selection(8.5f, false, Theme.Dim);
-            _text.AppendText("ApexGate · VPN / Запрет v1.9.0");
+            _text.AppendText("ApexGate · VPN / Запрет v1.9.1");
 
             _text.SelectionStart = 0;
             _text.SelectionLength = 0;
