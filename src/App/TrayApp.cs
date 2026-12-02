@@ -343,12 +343,20 @@ namespace VpnZapretTray
             _panel.ShowNearCursor();
         }
 
-        public void ShowSettings()
+        public void ShowWindow()
         {
             if (_exiting) return;
+
             _panel.Hide();
             RefreshState();
             _window.ShowFromTray();
+        }
+
+        public void ShowSettings()
+        {
+            if (_exiting) return;
+
+            ShowWindow();
             _window.ShowSheet(SheetKind.Settings);
         }
 

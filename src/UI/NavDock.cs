@@ -1,114 +1,450 @@
-using System;
+﻿using System;
 using System.Drawing;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace VpnZapretTray
 {
     /// <summary>
-    /// Ряд иконок разделов, плавно выезжающий из-под основной панели при наведении на окно.
+    /// Ряд круглых кнопок разделов. Это отдельное слоистое окно с попиксельной
+    /// прозрачностью: под кнопками нет подложки, а края кружков остаются гладкими.
     /// </summary>
-    public class NavDock : Control
+    public class NavDock : Form
     {
         private const int W = 190;
         private const int H = 50;
         private const int Btn = 34;
         private const int Gap = 10;
         private const int Pad = 12;
+        private const int TopPad = 8;
 
-        private readonly IconTab[] _tabs = new IconTab[4];
+        private sealed class Tab
+        {
+            public IconKind Kind;
+            public Color Accent;
+            public string Tip;
+            public SheetKind Sheet;
+            public float Hover;
+            public float Active;
+            public float ActiveTarget;
+            public bool Hot;
+        }
+
+        private readonly Tab[] _tabs = new Tab[4];
         private readonly ToolTip _tip = new ToolTip();
+
+        private float _appear;
+        private float _appearTarget;
+        private float _appOpacity = 1f;
+        private int _hoverIndex = -1;
+        private int _pressedIndex = -1;
+        private bool _dirty = true;
+        private bool _blitFailed;
 
         public event Action<SheetKind> OpenSheet;
 
         public NavDock()
         {
-            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
-                     ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            FormBorderStyle = FormBorderStyle.None;
+            StartPosition = FormStartPosition.Manual;
+            ShowInTaskbar = false;
+            MinimizeBox = false;
+            MaximizeBox = false;
             BackColor = Theme.Bg;
-            TabStop = false;
+            Font = new Font("Segoe UI", 9f);
+            DoubleBuffered = true;
 
-            Width = Ui.S(W);
-            Height = Ui.S(H);
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
+                     ControlStyles.UserPaint, true);
+
+            ClientSize = new Size(Ui.S(W), Ui.S(H));
 
             AddTab(0, IconKind.Cube, Theme.BrandTeal, "Компоненты", SheetKind.Components);
             AddTab(1, IconKind.Gear, Theme.AccentZapret, "Настройки", SheetKind.Settings);
             AddTab(2, IconKind.Pulse, Theme.Good, "Логи", SheetKind.Logs);
             AddTab(3, IconKind.Help, Theme.AccentVpn, "Справка", SheetKind.Help);
+
+            _tip.InitialDelay = 420;
+            _tip.ReshowDelay = 100;
+            _tip.AutoPopDelay = 3000;
         }
 
-        private void AddTab(int index, IconKind kind, Color accent, string tip, SheetKind sheet)
+        public bool IsDockVisible
         {
-            IconTab tab = new IconTab(kind);
-            tab.Accent = accent;
-            tab.BackColor = Theme.Card;
-            tab.Size = new Size(Ui.S(Btn), Ui.S(Btn));
-            tab.Location = new Point(Ui.S(Pad + index * (Btn + Gap)), Ui.S(8));
+            get { return Visible && _appear > 0.01f; }
+        }
 
-            tab.Click += delegate
+        public void ShowDock()
+        {
+            _appearTarget = 1f;
+
+            if (!Visible)
             {
-                if (OpenSheet != null) OpenSheet(sheet);
-            };
+                _appear = 0.01f;
+                Show();
+            }
 
-            _tabs[index] = tab;
-            Controls.Add(tab);
-            _tip.SetToolTip(tab, tip);
+            // Поднимаем док над обычными окнами, но не делаем его TopMost.
+            Native.SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0,
+                0x0001 | 0x0002 | 0x0010); // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
+
+            _dirty = true;
+            Render();
+        }
+
+        public void HideDock()
+        {
+            _appearTarget = 0f;
+            _dirty = true;
+        }
+
+        public void HideNow()
+        {
+            _appearTarget = 0f;
+            _appear = 0f;
+            _pressedIndex = -1;
+            SetHover(-1);
+
+            try { _tip.Hide(this); } catch { }
+            if (Visible) Hide();
         }
 
         public void SetActive(SheetKind kind)
         {
-            SetTab(_tabs[0], kind == SheetKind.Components);
-            SetTab(_tabs[1], kind == SheetKind.Settings);
-            SetTab(_tabs[2], kind == SheetKind.Logs);
-            SetTab(_tabs[3], kind == SheetKind.Help);
-        }
-
-        public void StepAnimations()
-        {
             for (int i = 0; i < _tabs.Length; i++)
             {
-                if (_tabs[i] != null) _tabs[i].StepAnimation();
+                _tabs[i].ActiveTarget =
+                    kind != SheetKind.None && _tabs[i].Sheet == kind ? 1f : 0f;
             }
+
+            _dirty = true;
         }
 
         /// <summary>
-        /// Границы круглых кнопок в координатах дока — по ним форма вырезает область окна,
-        /// чтобы под кнопками не было прямоугольной подложки.
+        /// Прозрачность окна приложения, чтобы док выглядел так же, как панель.
         /// </summary>
-        public Rectangle[] GetCircleBounds()
+        public void SetAppOpacity(float value)
         {
-            Rectangle[] result = new Rectangle[_tabs.Length];
+            if (value < 0.75f) value = 0.75f;
+            if (value > 1f) value = 1f;
 
-            for (int i = 0; i < _tabs.Length; i++)
-                result[i] = _tabs[i] != null ? _tabs[i].Bounds : Rectangle.Empty;
-
-            return result;
+            _appOpacity = value;
+            _dirty = true;
         }
 
-        private static void SetTab(IconTab tab, bool active)
+        /// <summary>
+        /// Один шаг анимации. Вызывается таймером главного окна.
+        /// </summary>
+        public void Step()
         {
-            tab.SetActive(active);
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            // Подложки нет: фон окна в этой зоне вырезан, видны только круглые кнопки.
-        }
-
-        protected override void OnResize(EventArgs e)
-        {
-            base.OnResize(e);
+            bool changed = false;
 
             for (int i = 0; i < _tabs.Length; i++)
             {
-                if (_tabs[i] == null) continue;
-                _tabs[i].Location = new Point(Ui.S(Pad + i * (Btn + Gap)), Ui.S(8));
-                _tabs[i].Size = new Size(Ui.S(Btn), Ui.S(Btn));
+                Tab t = _tabs[i];
+
+                float hoverTarget = t.Hot ? 1f : 0f;
+                if (Math.Abs(t.Hover - hoverTarget) > 0.01f)
+                {
+                    t.Hover += (hoverTarget - t.Hover) * 0.30f;
+                    changed = true;
+                }
+                else if (t.Hover != hoverTarget)
+                {
+                    t.Hover = hoverTarget;
+                    changed = true;
+                }
+
+                if (Math.Abs(t.Active - t.ActiveTarget) > 0.01f)
+                {
+                    t.Active += (t.ActiveTarget - t.Active) * 0.28f;
+                    changed = true;
+                }
+                else if (t.Active != t.ActiveTarget)
+                {
+                    t.Active = t.ActiveTarget;
+                    changed = true;
+                }
             }
+
+            float diff = _appearTarget - _appear;
+            if (Math.Abs(diff) > 0.005f)
+            {
+                _appear += diff * 0.32f;
+                changed = true;
+            }
+            else if (_appear != _appearTarget)
+            {
+                _appear = _appearTarget;
+                changed = true;
+            }
+
+            if (_appearTarget == 0f && _appear <= 0.01f)
+            {
+                _appear = 0f;
+
+                if (Visible)
+                {
+                    Hide();
+                    try { _tip.Hide(this); } catch { }
+                }
+            }
+
+            if (changed || _dirty) Render();
+        }
+
+        private void AddTab(int index, IconKind kind, Color accent, string tip, SheetKind sheet)
+        {
+            Tab t = new Tab();
+            t.Kind = kind;
+            t.Accent = accent;
+            t.Tip = tip;
+            t.Sheet = sheet;
+            _tabs[index] = t;
+        }
+
+        private void SetHover(int index)
+        {
+            if (_hoverIndex == index) return;
+
+            _hoverIndex = index;
+            Cursor = index >= 0 ? Cursors.Hand : Cursors.Default;
+
+            for (int i = 0; i < _tabs.Length; i++)
+                _tabs[i].Hot = i == index;
+
+            if (index >= 0)
+            {
+                _tip.SetToolTip(this, _tabs[index].Tip);
+            }
+            else
+            {
+                try { _tip.Hide(this); } catch { }
+            }
+        }
+
+        private static RectangleF ButtonRect(int index)
+        {
+            return new RectangleF(Pad + index * (Btn + Gap), TopPad, Btn, Btn);
+        }
+
+        private int HitTest(int x, int y)
+        {
+            float lx = x / Ui.Scale;
+            float ly = y / Ui.Scale;
+
+            for (int i = 0; i < _tabs.Length; i++)
+            {
+                if (ButtonRect(i).Contains(lx, ly)) return i;
+            }
+
+            return -1;
+        }
+
+        protected override bool ShowWithoutActivation
+        {
+            get { return true; }
+        }
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                CreateParams cp = base.CreateParams;
+                cp.ExStyle |= 0x00000080; // WS_EX_TOOLWINDOW
+                cp.ExStyle |= 0x08000000; // WS_EX_NOACTIVATE
+                cp.ExStyle |= 0x00080000; // WS_EX_LAYERED
+                return cp;
+            }
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            SetHover(HitTest(e.X, e.Y));
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            SetHover(-1);
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button != MouseButtons.Left) return;
+            _pressedIndex = HitTest(e.X, e.Y);
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            if (e.Button != MouseButtons.Left) return;
+
+            int index = HitTest(e.X, e.Y);
+            int pressed = _pressedIndex;
+            _pressedIndex = -1;
+
+            if (pressed < 0 || pressed != index) return;
+            if (OpenSheet != null) OpenSheet(_tabs[index].Sheet);
+        }
+
+        private void Render()
+        {
+            if (!IsHandleCreated || !Visible) return;
+            if (_appear <= 0.001f) return;
+
+            int w = Width;
+            int h = Height;
+            if (w <= 0 || h <= 0) return;
+
+            using (Bitmap bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb))
+            {
+                using (Graphics g = Graphics.FromImage(bmp))
+                {
+                    Theme.Prepare(g);
+                    g.Clear(Color.Transparent);
+                    g.ScaleTransform(Ui.Scale, Ui.Scale);
+
+                    for (int i = 0; i < _tabs.Length; i++)
+                        DrawButton(g, i);
+                }
+
+                Premultiply(bmp);
+                Blit(bmp);
+            }
+        }
+
+        private void DrawButton(Graphics g, int index)
+        {
+            Tab t = _tabs[index];
+            RectangleF r = ButtonRect(index);
+
+            float lift = Math.Max(t.Hover, t.Active);
+            float inset = 1.2f - 0.4f * lift;
+            RectangleF circle = new RectangleF(
+                r.X + inset, r.Y + inset, r.Width - inset * 2f, r.Height - inset * 2f);
+
+            Color baseFill = Theme.Blend(Theme.Card, Theme.CardHover, t.Hover);
+            Color baseBorder = Theme.Blend(Theme.BorderSoft, Theme.Border, t.Hover);
+            Color baseIcon = Theme.Blend(Theme.Muted, Theme.Text, t.Hover);
+
+            if (t.Active > 0.05f)
+            {
+                Theme.Glow(g, r.X + r.Width / 2f, r.Y + r.Height / 2f,
+                    r.Width * 0.44f, t.Accent, (int)(28f * t.Active));
+            }
+
+            using (SolidBrush fill = new SolidBrush(baseFill))
+                g.FillEllipse(fill, circle);
+
+            if (t.Active > 0.01f)
+            {
+                using (SolidBrush tint = new SolidBrush(Theme.Alpha(t.Accent, (int)(44f * t.Active))))
+                    g.FillEllipse(tint, circle);
+            }
+
+            using (Pen border = new Pen(baseBorder, 1f))
+                g.DrawEllipse(border, circle);
+
+            if (t.Active > 0.01f)
+            {
+                using (Pen accent = new Pen(Theme.Alpha(t.Accent, (int)(145f * t.Active)),
+                    1f + 0.2f * t.Active))
+                {
+                    g.DrawEllipse(accent, circle);
+                }
+            }
+
+            float size = r.Width * 0.48f;
+            Color icon = Theme.Blend(baseIcon, t.Accent, t.Active);
+
+            Icons.Draw(g, t.Kind,
+                new RectangleF(r.X + (r.Width - size) / 2f, r.Y + (r.Height - size) / 2f, size, size),
+                icon, 1.5f);
+        }
+
+        /// <summary>
+        /// GDI+ хранит обычную альфу, а UpdateLayeredWindow ждёт премультиплицированную.
+        /// </summary>
+        private static void Premultiply(Bitmap bmp)
+        {
+            Rectangle rect = new Rectangle(0, 0, bmp.Width, bmp.Height);
+
+            BitmapData data = bmp.LockBits(rect, ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
+            int length = Math.Abs(data.Stride) * bmp.Height;
+            byte[] bytes = new byte[length];
+
+            try
+            {
+                Marshal.Copy(data.Scan0, bytes, 0, length);
+
+                for (int i = 0; i < length; i += 4)
+                {
+                    byte a = bytes[i + 3];
+
+                    if (a == 0)
+                    {
+                        bytes[i] = 0;
+                        bytes[i + 1] = 0;
+                        bytes[i + 2] = 0;
+                    }
+                    else if (a != 255)
+                    {
+                        bytes[i] = (byte)((bytes[i] * a + 127) / 255);
+                        bytes[i + 1] = (byte)((bytes[i + 1] * a + 127) / 255);
+                        bytes[i + 2] = (byte)((bytes[i + 2] * a + 127) / 255);
+                    }
+                }
+
+                Marshal.Copy(bytes, 0, data.Scan0, length);
+            }
+            finally
+            {
+                bmp.UnlockBits(data);
+            }
+        }
+
+        private void Blit(Bitmap bmp)
+        {
+            IntPtr hBitmap = bmp.GetHbitmap(Color.FromArgb(0));
+            IntPtr screen = Native.GetDC(IntPtr.Zero);
+            IntPtr mem = Native.CreateCompatibleDC(screen);
+            IntPtr old = Native.SelectObject(mem, hBitmap);
+
+            Native.POINT src = new Native.POINT();
+
+            Native.BLENDFUNCTION blend = new Native.BLENDFUNCTION();
+            blend.BlendOp = 0;
+            blend.BlendFlags = 0;
+            blend.SourceConstantAlpha = (byte)Math.Max(0,
+                Math.Min(255, (int)Math.Round(_appear * _appOpacity * 255f)));
+            blend.AlphaFormat = 1;
+
+            bool ok = Native.UpdateLayeredWindow(Handle, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero,
+                mem, ref src, 0, ref blend, 2);
+
+            if (!ok && !_blitFailed)
+            {
+                _blitFailed = true;
+                Log.Warn("Не удалось обновить слоистое окно дока: " + Marshal.GetLastWin32Error());
+            }
+
+            Native.SelectObject(mem, old);
+            Native.DeleteDC(mem);
+            Native.DeleteObject(hBitmap);
+            Native.ReleaseDC(IntPtr.Zero, screen);
         }
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) _tip.Dispose();
+            if (disposing)
+            {
+                _tip.Dispose();
+            }
+
             base.Dispose(disposing);
         }
     }

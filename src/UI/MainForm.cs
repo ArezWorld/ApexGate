@@ -12,7 +12,6 @@ namespace VpnZapretTray
     {
         private const int W = 668;
         private const int H = 98;
-        private const int DockW = 190;
         private const int DockGap = 6;
         private const int DockH = 50;
         private const int DockBottom = 6;
@@ -105,11 +104,7 @@ namespace VpnZapretTray
             _helpSheet = new HelpSheet();
 
             _dock = new NavDock();
-            _dock.Location = new Point(Ui.S((W - DockW) / 2), Ui.S(H - DockH));
-            _dock.Visible = false;
             _dock.OpenSheet += delegate(SheetKind kind) { DockOpenSheet(kind); };
-            Controls.Add(_dock);
-            _dock.SendToBack();
 
             _sheet = new Sheet();
             _sheet.Location = new Point(Ui.S((W - SheetW) / 2), Ui.S(MenuHeight));
@@ -126,7 +121,7 @@ namespace VpnZapretTray
             _anim.Tick += delegate
             {
                 _strip.Step();
-                if (_dock.Visible) _dock.StepAnimations();
+                if (_dock != null) _dock.Step();
             };
 
             _resize = new Timer();
@@ -158,6 +153,8 @@ namespace VpnZapretTray
             Rectangle winBounds = new Rectangle(Location, Size);
             winBounds.Inflate(Ui.S(4), Ui.S(4));
             if (winBounds.Contains(pt)) return true;
+
+            if (_dock != null && _dock.IsDockVisible && _dock.Bounds.Contains(pt)) return true;
 
             // Если открыто выпадающее меню стратегий — считаем курсор внутри приложения
             if (_settingsSheet != null && _settingsSheet.IsStrategyMenuOpen) return true;
@@ -272,14 +269,46 @@ namespace VpnZapretTray
                 _zapretVersion, _happVersion, _strategy, _server, _app.Ping.LastPing);
         }
 
+        private void ShowDockWindow()
+        {
+            if (_dock == null) return;
+
+            if (_dock.Owner == null) _dock.Owner = this;
+
+            UpdateDockPosition();
+            _dock.ShowDock();
+        }
+
+        private void UpdateDockPosition()
+        {
+            if (_dock == null) return;
+
+            int x = Left + (ClientSize.Width - _dock.Width) / 2;
+            int y = Top + Ui.S(H + DockGap);
+
+            // Если снизу нет места, показываем док над панелью.
+            Screen screen = Screen.FromControl(this);
+            Rectangle area = screen.WorkingArea;
+            int margin = Ui.S(4);
+
+            if (y + _dock.Height > area.Bottom - margin)
+            {
+                int above = Top - Ui.S(DockGap) - _dock.Height;
+
+                if (above >= area.Top + margin)
+                    y = above;
+                else
+                    y = Math.Max(area.Top + margin, area.Bottom - _dock.Height - margin);
+            }
+
+            _dock.Location = new Point(x, y);
+        }
+
         public void OpenMenu()
         {
             _dockOpen = true;
-            _dock.Visible = true;
             _dock.SetActive(_sheet.IsOpen ? _sheet.Kind : SheetKind.None);
-            _strip.BringToFront();
-
-            ResizeTo(MenuHeight);
+            ShowDockWindow();
         }
 
         public void ShowSheet(SheetKind kind)
@@ -310,18 +339,20 @@ namespace VpnZapretTray
             }
 
             _dockOpen = true;
-            _dock.Visible = true;
             _dock.SetActive(kind);
 
+            ShowDockWindow();
             _sheet.ShowContent(kind, title, content);
             content.RefreshData();
-            _strip.BringToFront();
 
             ResizeTo(PanelHeight);
         }
 
         private void DockOpenSheet(SheetKind kind)
         {
+            Activate();
+            BringToFront();
+
             if (_sheet.IsOpen && _sheet.Kind == kind)
             {
                 CloseSheet();
@@ -336,7 +367,7 @@ namespace VpnZapretTray
             if (!_sheet.IsOpen) return;
 
             _dock.SetActive(SheetKind.None);
-            _targetHeight = Ui.S(MenuHeight);
+            _targetHeight = Ui.S(BaseHeight);
             _resize.Start();
         }
 
@@ -344,6 +375,9 @@ namespace VpnZapretTray
         {
             _targetHeight = Ui.S(BaseHeight);
             _resize.Start();
+
+            _dockOpen = false;
+            if (_dock != null) _dock.HideDock();
         }
 
         private void ResizeTo(int logicalHeight)
@@ -361,31 +395,10 @@ namespace VpnZapretTray
 
         private void UpdateSlidingPositions()
         {
-            if (_dock == null) return;
-
-            int baseH = Ui.S(BaseHeight);
-            int menuH = Ui.S(MenuHeight);
-            int dockH = Ui.S(DockH);
-            int dockBottom = Ui.S(DockBottom);
-            int dockX = Ui.S((W - DockW) / 2);
-
-            float t = 0f;
-            if (menuH > baseH)
-            {
-                t = (float)(ClientSize.Height - baseH) / (float)(menuH - baseH);
-                if (t < 0f) t = 0f;
-                if (t > 1f) t = 1f;
-            }
-
-            // Плавный выезд дока из-под главной панели
-            int hiddenY = baseH - dockH;
-            int shownY = menuH - dockH - dockBottom;
-            int dockY = hiddenY + (int)Math.Round((shownY - hiddenY) * t);
-            _dock.Location = new Point(dockX, dockY);
-
             if (_sheet != null && _sheet.Visible)
             {
                 float st = 0f;
+                int menuH = Ui.S(MenuHeight);
                 int panelH = Ui.S(PanelHeight);
                 if (panelH > menuH)
                 {
@@ -416,12 +429,6 @@ namespace VpnZapretTray
                 {
                     _sheet.HideContent();
                     _dock.SetActive(SheetKind.None);
-                    _dock.Visible = false;
-                    _dockOpen = false;
-                }
-                else if (_targetHeight == Ui.S(MenuHeight))
-                {
-                    _sheet.HideContent();
                 }
 
                 ApplyRegion();
@@ -443,6 +450,9 @@ namespace VpnZapretTray
             if (!Visible) Show();
             if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
 
+            _dockOpen = false;
+            if (_dock != null) _dock.HideNow();
+
             Activate();
             BringToFront();
             UpdateAnimationState();
@@ -451,6 +461,7 @@ namespace VpnZapretTray
         public void CloseForExit()
         {
             _forceClose = true;
+            if (_dock != null) _dock.HideNow();
             Close();
         }
 
@@ -460,6 +471,7 @@ namespace VpnZapretTray
             if (value > 1f) value = 1f;
 
             Opacity = value;
+            if (_dock != null) _dock.SetAppOpacity(value);
             ApplyRegion();
         }
 
@@ -475,6 +487,12 @@ namespace VpnZapretTray
             {
                 if (run && !_hoverWatch.Enabled) _hoverWatch.Start();
                 else if (!run && _hoverWatch.Enabled) _hoverWatch.Stop();
+            }
+
+            if (_dock != null)
+            {
+                if (!run) _dock.HideNow();
+                else if (_dockOpen) ShowDockWindow();
             }
         }
 
@@ -519,6 +537,14 @@ namespace VpnZapretTray
             UpdateAnimationState();
         }
 
+        protected override void OnMove(EventArgs e)
+        {
+            base.OnMove(e);
+
+            if (_dock != null && _dock.Visible)
+                UpdateDockPosition();
+        }
+
         private void ApplyRegion()
         {
             if (!IsHandleCreated) return;
@@ -526,50 +552,19 @@ namespace VpnZapretTray
             int radius = Ui.S(16);
             int panelHeight = Math.Min(ClientSize.Height, Ui.S(H));
 
-            IntPtr region = Native.CreateRoundRectRgn(0, 0, ClientSize.Width + 1, panelHeight + 1, radius, radius);
+            IntPtr region = Native.CreateRoundRectRgn(
+                0, 0, ClientSize.Width + 1, panelHeight + 1, radius, radius);
 
-            // Круглые кнопки дока: форма вырезается по их контуру, подложки под ними нет.
-            if (_dock != null && _dock.Visible)
-            {
-                Rectangle[] circles = _dock.GetCircleBounds();
-
-                for (int i = 0; i < circles.Length; i++)
-                {
-                    Rectangle c = circles[i];
-                    if (c.Width <= 0 || c.Height <= 0) continue;
-
-                    int left = _dock.Left + c.Left;
-                    int top = _dock.Top + c.Top;
-
-                    IntPtr circle = Native.CreateEllipticRgn(left, top, left + c.Width, top + c.Height);
-                    Native.CombineRgn(region, region, circle, 2); // RGN_OR
-                    Native.DeleteObject(circle);
-                }
-            }
-
-            // Карточка раздела: сохраняем прежнюю полосу фона под ней, но зона кнопок
-            // между панелью и карточкой остаётся вырезанной — там видны только кружки.
+            // Карточка раздела — отдельная скруглённая область, без широкой подложки.
             if (_sheet != null && _sheet.Visible)
             {
-                int bandTop = Ui.S(MenuHeight);
+                Rectangle b = _sheet.Bounds;
 
-                IntPtr band = Native.CreateRoundRectRgn(
-                    0, bandTop, ClientSize.Width + 1, ClientSize.Height + 1, radius, radius);
+                IntPtr card = Native.CreateRoundRectRgn(
+                    b.Left, b.Top, b.Right + 1, b.Bottom + 1, radius, radius);
 
-                Native.CombineRgn(region, region, band, 2); // RGN_OR
-                Native.DeleteObject(band);
-
-                // Пока карточка выезжает, её верхняя кромка ещё выше полосы.
-                if (_sheet.Top < bandTop)
-                {
-                    Rectangle b = _sheet.Bounds;
-
-                    IntPtr card = Native.CreateRoundRectRgn(
-                        b.Left, b.Top, b.Right + 1, bandTop + 1, radius, radius);
-
-                    Native.CombineRgn(region, region, card, 2); // RGN_OR
-                    Native.DeleteObject(card);
-                }
+                Native.CombineRgn(region, region, card, 2); // RGN_OR
+                Native.DeleteObject(card);
             }
 
             if (Native.SetWindowRgn(Handle, region, true) == 0)
@@ -643,6 +638,7 @@ namespace VpnZapretTray
                 if (_componentsSheet != null) _componentsSheet.Dispose();
                 if (_logsSheet != null) _logsSheet.Dispose();
                 if (_helpSheet != null) _helpSheet.Dispose();
+                if (_dock != null) _dock.Dispose();
             }
             base.Dispose(disposing);
         }

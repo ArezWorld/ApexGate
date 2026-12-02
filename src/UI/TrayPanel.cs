@@ -186,7 +186,7 @@ namespace VpnZapretTray
 
             DrawItem(g, 0, "Запрет", Mode.Zapret, IconKind.Shield);
             DrawItem(g, 1, "Happ", Mode.Vpn, IconKind.Globe);
-            DrawItem(g, 2, "Настройки", Mode.Off, IconKind.Gear);
+            DrawItem(g, 2, "Открыть приложение", Mode.Off, IconKind.Cube);
             DrawItem(g, 3, "Выключить", Mode.Off, IconKind.Power);
             DrawItem(g, 4, "Выход", Mode.Off, IconKind.Close);
         }
@@ -367,7 +367,7 @@ namespace VpnZapretTray
             }
             else if (index == 2)
             {
-                _app.ShowSettings();
+                _app.ShowWindow();
             }
             else if (index == 3)
             {

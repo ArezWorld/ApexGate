@@ -54,6 +54,35 @@ namespace VpnZapretTray
             public int Y;
         }
 
+        [StructLayout(LayoutKind.Sequential, Pack = 1)]
+        public struct BLENDFUNCTION
+        {
+            public byte BlendOp;
+            public byte BlendFlags;
+            public byte SourceConstantAlpha;
+            public byte AlphaFormat;
+        }
+
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern bool UpdateLayeredWindow(IntPtr hWnd, IntPtr hdcDst,
+            IntPtr pptDst, IntPtr psize, IntPtr hdcSrc, ref POINT pptSrc,
+            int crKey, ref BLENDFUNCTION pblend, int dwFlags);
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr GetDC(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        public static extern int ReleaseDC(IntPtr hWnd, IntPtr hdc);
+
+        [DllImport("gdi32.dll")]
+        public static extern IntPtr CreateCompatibleDC(IntPtr hdc);
+
+        [DllImport("gdi32.dll")]
+        public static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
+
+        [DllImport("gdi32.dll")]
+        public static extern bool DeleteDC(IntPtr hdc);
+
         [DllImport("user32.dll")]
         public static extern IntPtr WindowFromPoint(POINT point);
 
@@ -62,6 +91,10 @@ namespace VpnZapretTray
 
         [DllImport("user32.dll")]
         public static extern bool SetForegroundWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter,
+            int x, int y, int cx, int cy, uint flags);
 
         [DllImport("user32.dll")]
         public static extern bool ReleaseCapture();
@@ -83,9 +116,6 @@ namespace VpnZapretTray
 
         [DllImport("gdi32.dll")]
         public static extern IntPtr CreateRoundRectRgn(int left, int top, int right, int bottom, int width, int height);
-
-        [DllImport("gdi32.dll")]
-        public static extern IntPtr CreateEllipticRgn(int left, int top, int right, int bottom);
 
         [DllImport("gdi32.dll")]
         public static extern int CombineRgn(IntPtr dest, IntPtr source1, IntPtr source2, int combineMode);
