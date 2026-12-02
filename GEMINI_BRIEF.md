@@ -9,7 +9,7 @@ Windows-приложение в трее: переключает два режи
 - **Выкл** — оба режима выключены.
 
 Технологии: C# 5, .NET Framework 4.8, WinForms, GDI+. Без NuGet и внешних библиотек.
-Версия: 1.8.0; в `main` есть изменения из `CHANGELOG.md` → `Unreleased`. Интерфейс на русском, шрифт Segoe UI. Визуальное имя: **ApexGate**.
+Версия: 1.8.0; в `main` есть изменения из `CHANGELOG.md` → `Unreleased`. Срез: 2026-12-03. Интерфейс на русском, шрифт Segoe UI. Визуальное имя: **ApexGate**.
 
 ## Текущий стиль
 
@@ -28,9 +28,20 @@ Windows-приложение в трее: переключает два режи
 - `NavDock.SetAnchor(shownLocation, panelEdgeScreenY, fromBelow)` и `_slide` 0..1. `Render()` обрезает битмап по линии панели. Пока док выезжает, у окна `WS_EX_TRANSPARENT` (мышь проходит), после — снимается. Не заменять это на `SetWindowRgn` для кружков.
 - `MainForm` в обычном состоянии 668×98; при открытой карточке — 668×478. Регион окна: скруглённая панель + (только при открытой карточке) скруглённая карточка 420×310. Широкой полосы фона вокруг карточки нет.
 - Карточка открывается/закрывается через `SetWindowHeight(...)` — одним изменением `ClientSize`, без таймера высоты. Старые `ResizeTo`/`ResizeTick` не использовать.
+- После `SetWindowHeight` обязательны `ApplyRegion(true)` и `Refresh()`: без принудительной перерисовки карточка остаётся пустой до первого наведения мыши.
 - `MainForm.UpdateAnimationState` **не должен** повторно показывать/поднимать док на каждом resize — это вызывало мерцание.
 - Трей: «Открыть приложение» → `TrayApp.ShowWindow` → `MainForm.ShowFromTray` → `ResetToPanel`: закрывает карточку, скрывает док, ставит высоту 98. Не вызывать `ShowSettings` из этого пункта.
 - Не использовать `SetWindowRgn` для кружков (рваные края и пропадающий слой) и не добавлять подложку под док.
+- `LogsSheet` реализует `IMessageFilter` для `WM_MOUSEWHEEL`: колесо над логом прокручивает `RichTextBox` через `EM_LINESCROLL` без клика/фокуса. Не убирать этот фильтр.
+
+## Happ (важно)
+
+- `HappManager.IsTunnelUp()` должен определять реальное подключение по совокупности:
+  - процессы `xray`, `sing-box`, `sing-box-tun`, `tun2proxy`, `xray-tun`, `xraytun`, `happ-tun`, `happtun`, `tun2socks` в папке Happ/FlyFrogLLC;
+  - `LISTEN` на `127.0.0.1:10808` (SOCKS Happ);
+  - живой Wintun/TAP-адаптер со статусом Up и не-APIPA IP.
+- Не возвращать проверку только по `xray.exe`/`sing-box.exe`: у Happ движок `happd`, а рабочие режимы — tun2proxy/xray-tun.
+- Happ TUN может показывать «подключен», но Wintun остаётся Disconnected — это отдельная проблема Happ/Wintun, не повод ломать детект в приложении.
 
 ## Палитра (Theme.cs)
 
@@ -58,10 +69,11 @@ Windows-приложение в трее: переключает два режи
 - `src/UI/StripView.cs` — вся главная панель, анимация.
 - `src/UI/NavDock.cs` — отдельное слоистое окно дока: кружки, выезд из-под панели, попадание.
 - `src/UI/Sheet.cs` — карточка раздела.
-- `src/UI/Sheets/*.cs` — содержимое разделов.
+- `src/UI/Sheets/*.cs` — содержимое разделов; `LogsSheet.cs` также содержит фильтр колеса для лога.
 - `src/UI/TrayPanel.cs`, `src/UI/IconFactory.cs` — трей; «Открыть приложение» → `ShowWindow`.
-- `src/UI/MainForm.cs` — сборка окна, регион, `ShowFromTray`/`ResetToPanel`, `SetWindowHeight`.
+- `src/UI/MainForm.cs` — сборка окна, регион, `ShowFromTray`/`ResetToPanel`, `SetWindowHeight`, принудительный `Refresh` после открытия.
 - `src/Core/Native.cs` — P/Invoke: `UpdateLayeredWindow`, регион, `SetWindowPos`, `Get/SetWindowLong`.
+- `src/Core/HappManager.cs` — определение Happ (процессы/SOCKS 10808/TUN-адаптер) и deep links.
 - `src/UI/FlatButton.cs`, `Toggle.cs`, `TextScroll.cs` — элементы управления.
 - `app.ico` — иконка приложения.
 
@@ -70,13 +82,14 @@ Windows-приложение в трее: переключает два режи
 - C# 5: без интерполяции строк, `?.`, `nameof`, кортежей, expression-bodied members, локальных функций.
 - Только .NET Framework 4.8 / WinForms / GDI+; без NuGet, без внешних картинок и шрифтов.
 - Не менять поведение: переключение режимов, служба zapret, Happ deep links, автозапуск, трей.
-- Не переименовывать классы/файлы и не трогать `src/Core`, `src/App`, кроме минимальных UI-хуков.
+- Не переименовывать классы/файлы. `src/Core`, `src/App` не трогать, кроме `HappManager.IsTunnelUp()` и минимальных UI-хуков.
 - Русские подписи; Segoe UI; читаемость при 16×16 в трее.
 - Анимация не должна грузить систему: только малая область панели, ~25 fps, остановка когда окно скрыто.
 - Размер шрифта задаётся через `Theme.FontPx` и `Ui.TextScale`; геометрия — через `Ui.Scale`.
 - Не возвращать `SetWindowRgn` для кружков и не добавлять общую подложку под док.
 - Не анимировать высоту окна при открытии карточки: только `SetWindowHeight` одним шагом, иначе мерцание.
 - Док нельзя делать обычным дочерним контролом: он должен остаться слоистым окном с `UpdateLayeredWindow`.
+- Не убирать `IMessageFilter` в `LogsSheet` и не сужать детект Happ до xray/sing-box.
 
 ## Что нужно от Gemini
 
