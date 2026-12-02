@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
@@ -32,6 +32,9 @@ namespace VpnZapretTray
             form.ShowFromTray();
             Pump(400);
 
+            Cursor.Position = new Point(900, 500);
+            Pump(350);
+
             Capture(form, "strip_off");
 
             form.UpdateState(Mode.Zapret, false, "работает", "—", "");
@@ -42,8 +45,8 @@ namespace VpnZapretTray
             Pump(320);
             Capture(form, "strip_vpn");
 
-            form.OpenMenu();
-            Pump(420);
+            Cursor.Position = form.PointToScreen(new Point(300, 40));
+            Pump(650);
             Capture(form, "menu_open");
 
             form.ShowSheet(SheetKind.Settings);

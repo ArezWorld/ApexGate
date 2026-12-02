@@ -28,6 +28,11 @@ namespace VpnZapretTray
 
         private bool _loading;
 
+        public bool IsStrategyMenuOpen
+        {
+            get { return _strategyMenu != null && _strategyMenu.Visible; }
+        }
+
         public SettingsSheet(TrayApp app)
         {
             _app = app;
@@ -102,7 +107,7 @@ namespace VpnZapretTray
             _note = AddLabel("Шрифт и прозрачность — сразу.",
                 0, 202, 388, 16, 8.5f, false, Theme.Muted);
 
-            FlatButton hide = AddButton("В трей", 160, 220, 72, 24, ButtonStyle.Ghost);
+            FlatButton hide = AddButton("В трей", 160, 212, 72, 24, ButtonStyle.Ghost);
             hide.Click += delegate
             {
                 Form form = FindForm();
@@ -110,11 +115,11 @@ namespace VpnZapretTray
                 _app.NotifyHiddenToTray();
             };
 
-            FlatButton exit = AddButton("Выход", 238, 220, 150, 24, ButtonStyle.Ghost);
+            FlatButton exit = AddButton("Выход", 238, 212, 150, 24, ButtonStyle.Ghost);
             exit.ForeColor = Theme.Danger;
             exit.Click += delegate
             {
-                if (MessageBox.Show(FindForm(), "Закрыть приложение?", "VPN / Запрет",
+                if (MessageBox.Show(FindForm(), "Закрыть приложение?", "ApexGate · VPN / Запрет",
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
 
                 _app.ExitApplication();

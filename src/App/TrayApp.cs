@@ -45,7 +45,7 @@ namespace VpnZapretTray
             ApplyOpacity();
 
             _notify = new NotifyIcon();
-            _notify.Text = "VPN / Запрет";
+            _notify.Text = "ApexGate · VPN / Запрет";
             _notify.Icon = _icons.Get(Mode.Off);
             _notify.Visible = true;
             _notify.MouseUp += NotifyMouseUp;
@@ -317,7 +317,7 @@ namespace VpnZapretTray
 
             try
             {
-                _notify.ShowBalloonTip(1500, "VPN / Запрет",
+                _notify.ShowBalloonTip(1500, "ApexGate · VPN / Запрет",
                     "Приложение свёрнуто в трей. Кликните по иконке, чтобы открыть.",
                     ToolTipIcon.Info);
             }

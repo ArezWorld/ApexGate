@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
@@ -6,18 +6,19 @@ using System.Windows.Forms;
 namespace VpnZapretTray
 {
     /// <summary>
-    /// Горизонтальная панель. Разделы открываются иконками, которые выезжают под ней.
+    /// Горизонтальная панель. При наведении курсора снизу плавно выезжает ряд иконок разделов.
     /// </summary>
     public class MainForm : Form
     {
-        private const int W = 700;
-        private const int H = 104;
+        private const int W = 668;
+        private const int H = 98;
+        private const int DockW = 190;
         private const int DockGap = 6;
-        private const int DockH = 54;
-        private const int DockBottom = 8;
+        private const int DockH = 50;
+        private const int DockBottom = 6;
         private const int SheetW = 420;
         private const int SheetH = 310;
-        private const int SheetGap = 10;
+        private const int SheetGap = 8;
 
         private const int BaseHeight = H;
         private const int MenuHeight = H + DockGap + DockH + DockBottom;
@@ -35,6 +36,7 @@ namespace VpnZapretTray
 
         private readonly Timer _anim;
         private readonly Timer _resize;
+        private readonly Timer _hoverWatch;
 
         private Mode _mode = Mode.Off;
         private bool _busy;
@@ -47,6 +49,7 @@ namespace VpnZapretTray
         private string _happVersion = "";
 
         private DateTime _versionsAt = DateTime.MinValue;
+        private DateTime _leaveSince = DateTime.MinValue;
         private int _targetHeight;
         private bool _dockOpen;
         private bool _forceClose;
@@ -55,7 +58,7 @@ namespace VpnZapretTray
         {
             _app = app;
 
-            Text = "VPN / Запрет";
+            Text = "ApexGate · VPN / Запрет";
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.CenterScreen;
             ShowInTaskbar = true;
@@ -82,7 +85,6 @@ namespace VpnZapretTray
             _strip.Location = new Point(0, 0);
             _strip.Size = new Size(Ui.S(W), Ui.S(H));
             _strip.ValueChanged += delegate { _app.SetMode(_strip.Value); };
-            _strip.MenuClicked += delegate { ToggleMenu(); };
             _strip.MinimizeClicked += delegate { WindowState = FormWindowState.Minimized; };
             _strip.CloseClicked += delegate
             {
@@ -102,10 +104,11 @@ namespace VpnZapretTray
             _helpSheet = new HelpSheet();
 
             _dock = new NavDock();
-            _dock.Location = new Point(Ui.S((W - 190) / 2), Ui.S(H + DockGap));
+            _dock.Location = new Point(Ui.S((W - DockW) / 2), Ui.S(H - DockH));
             _dock.Visible = false;
             _dock.OpenSheet += delegate(SheetKind kind) { DockOpenSheet(kind); };
             Controls.Add(_dock);
+            _dock.SendToBack();
 
             _sheet = new Sheet();
             _sheet.Location = new Point(Ui.S((W - SheetW) / 2), Ui.S(MenuHeight));
@@ -114,13 +117,24 @@ namespace VpnZapretTray
             _sheet.CloseRequested += delegate { CloseSheet(); };
             Controls.Add(_sheet);
 
+            // Поверх дока всегда находится главная панель
+            _strip.BringToFront();
+
             _anim = new Timer();
             _anim.Interval = 40;
-            _anim.Tick += delegate { _strip.Step(); };
+            _anim.Tick += delegate
+            {
+                _strip.Step();
+                if (_dock.Visible) _dock.StepAnimations();
+            };
 
             _resize = new Timer();
             _resize.Interval = 15;
             _resize.Tick += delegate { ResizeTick(); };
+
+            _hoverWatch = new Timer();
+            _hoverWatch.Interval = 55;
+            _hoverWatch.Tick += delegate { HoverWatchTick(); };
 
             UpdateAnimationState();
         }
@@ -133,6 +147,55 @@ namespace VpnZapretTray
         public bool IsMenuOpen
         {
             get { return _dockOpen; }
+        }
+
+        private bool IsCursorOverApp()
+        {
+            if (!Visible || WindowState == FormWindowState.Minimized) return false;
+            if (Form.ActiveForm != null && Form.ActiveForm != this) return false;
+
+            Point pt = Cursor.Position;
+            Rectangle winBounds = new Rectangle(Location, Size);
+            winBounds.Inflate(Ui.S(4), Ui.S(4));
+            if (winBounds.Contains(pt)) return true;
+
+            // Если открыто выпадающее меню стратегий — считаем курсор внутри приложения
+            if (_settingsSheet != null && _settingsSheet.IsStrategyMenuOpen) return true;
+
+            return false;
+        }
+
+        private void HoverWatchTick()
+        {
+            if (!Visible || WindowState == FormWindowState.Minimized) return;
+
+            // Если открыта карточка раздела — док остаётся закреплённым до её закрытия
+            if (_sheet.IsOpen)
+            {
+                _leaveSince = DateTime.MinValue;
+                return;
+            }
+
+            if (IsCursorOverApp())
+            {
+                _leaveSince = DateTime.MinValue;
+                if (!_dockOpen)
+                {
+                    OpenMenu();
+                }
+            }
+            else if (_dockOpen)
+            {
+                if (_leaveSince == DateTime.MinValue)
+                {
+                    _leaveSince = DateTime.UtcNow;
+                }
+                else if ((DateTime.UtcNow - _leaveSince).TotalMilliseconds >= 260)
+                {
+                    _leaveSince = DateTime.MinValue;
+                    CloseAll();
+                }
+            }
         }
 
         public void UpdateState(Mode mode, bool busy, string zapretStatus, string happStatus, string error)
@@ -187,7 +250,7 @@ namespace VpnZapretTray
             _dockOpen = true;
             _dock.Visible = true;
             _dock.SetActive(_sheet.IsOpen ? _sheet.Kind : SheetKind.None);
-            _strip.SetMenuActive(true);
+            _strip.BringToFront();
 
             ResizeTo(MenuHeight);
         }
@@ -222,10 +285,10 @@ namespace VpnZapretTray
             _dockOpen = true;
             _dock.Visible = true;
             _dock.SetActive(kind);
-            _strip.SetMenuActive(true);
 
             _sheet.ShowContent(kind, title, content);
             content.RefreshData();
+            _strip.BringToFront();
 
             ResizeTo(PanelHeight);
         }
@@ -241,17 +304,6 @@ namespace VpnZapretTray
             ShowSheet(kind);
         }
 
-        private void ToggleMenu()
-        {
-            if (_dockOpen || _sheet.IsOpen)
-            {
-                CloseAll();
-                return;
-            }
-
-            OpenMenu();
-        }
-
         private void CloseSheet()
         {
             if (!_sheet.IsOpen) return;
@@ -263,7 +315,6 @@ namespace VpnZapretTray
 
         private void CloseAll()
         {
-            _strip.SetMenuActive(false);
             _targetHeight = Ui.S(BaseHeight);
             _resize.Start();
         }
@@ -281,6 +332,47 @@ namespace VpnZapretTray
             _resize.Start();
         }
 
+        private void UpdateSlidingPositions()
+        {
+            if (_dock == null) return;
+
+            int baseH = Ui.S(BaseHeight);
+            int menuH = Ui.S(MenuHeight);
+            int dockH = Ui.S(DockH);
+            int dockBottom = Ui.S(DockBottom);
+            int dockX = Ui.S((W - DockW) / 2);
+
+            float t = 0f;
+            if (menuH > baseH)
+            {
+                t = (float)(ClientSize.Height - baseH) / (float)(menuH - baseH);
+                if (t < 0f) t = 0f;
+                if (t > 1f) t = 1f;
+            }
+
+            // Плавный выезд дока из-под главной панели
+            int hiddenY = baseH - dockH;
+            int shownY = menuH - dockH - dockBottom;
+            int dockY = hiddenY + (int)Math.Round((shownY - hiddenY) * t);
+            _dock.Location = new Point(dockX, dockY);
+
+            if (_sheet != null && _sheet.Visible)
+            {
+                float st = 0f;
+                int panelH = Ui.S(PanelHeight);
+                if (panelH > menuH)
+                {
+                    st = (float)(ClientSize.Height - menuH) / (float)(panelH - menuH);
+                    if (st < 0f) st = 0f;
+                    if (st > 1f) st = 1f;
+                }
+                int sheetStart = Ui.S(MenuHeight - 10);
+                int sheetEnd = Ui.S(MenuHeight);
+                _sheet.Location = new Point(Ui.S((W - SheetW) / 2),
+                    sheetStart + (int)Math.Round((sheetEnd - sheetStart) * st));
+            }
+        }
+
         private void ResizeTick()
         {
             int diff = _targetHeight - ClientSize.Height;
@@ -288,6 +380,7 @@ namespace VpnZapretTray
             if (Math.Abs(diff) <= 1)
             {
                 ClientSize = new Size(ClientSize.Width, _targetHeight);
+                UpdateSlidingPositions();
                 _resize.Stop();
 
                 if (_targetHeight == Ui.S(BaseHeight))
@@ -296,7 +389,6 @@ namespace VpnZapretTray
                     _dock.SetActive(SheetKind.None);
                     _dock.Visible = false;
                     _dockOpen = false;
-                    _strip.SetMenuActive(false);
                 }
                 else if (_targetHeight == Ui.S(MenuHeight))
                 {
@@ -305,10 +397,11 @@ namespace VpnZapretTray
                 return;
             }
 
-            int step = (int)Math.Round(diff * 0.38);
+            int step = (int)Math.Round(diff * 0.36);
             if (step == 0) step = diff > 0 ? 1 : -1;
 
             ClientSize = new Size(ClientSize.Width, ClientSize.Height + step);
+            UpdateSlidingPositions();
         }
 
         public void ShowFromTray()
@@ -346,6 +439,12 @@ namespace VpnZapretTray
             bool run = Visible && WindowState != FormWindowState.Minimized;
             if (run && !_anim.Enabled) _anim.Start();
             else if (!run && _anim.Enabled) _anim.Stop();
+
+            if (_hoverWatch != null)
+            {
+                if (run && !_hoverWatch.Enabled) _hoverWatch.Start();
+                else if (!run && _hoverWatch.Enabled) _hoverWatch.Stop();
+            }
         }
 
         protected override void OnVisibleChanged(EventArgs e)
@@ -459,6 +558,7 @@ namespace VpnZapretTray
             {
                 _anim.Dispose();
                 _resize.Dispose();
+                _hoverWatch.Dispose();
 
                 if (_settingsSheet != null) _settingsSheet.Dispose();
                 if (_componentsSheet != null) _componentsSheet.Dispose();

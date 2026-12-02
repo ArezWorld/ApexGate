@@ -13,7 +13,7 @@ namespace VpnZapretTray
         {
             _text = new RichTextBox();
             _text.Location = new Point(Ui.S(0), Ui.S(0));
-            _text.Size = new Size(Ui.S(380), Ui.S(246));
+            _text.Size = new Size(Ui.S(380), Ui.S(232));
             _text.BorderStyle = BorderStyle.None;
             _text.BackColor = Theme.Card;
             _text.ForeColor = Theme.Text;
@@ -41,7 +41,7 @@ namespace VpnZapretTray
 
             TextScroll scroll = new TextScroll(_text);
             scroll.Location = new Point(Ui.S(382), 0);
-            scroll.Size = new Size(Ui.S(6), Ui.S(246));
+            scroll.Size = new Size(Ui.S(6), Ui.S(232));
             Controls.Add(scroll);
 
             BuildText();
@@ -63,13 +63,13 @@ namespace VpnZapretTray
             Bullet("Точка на кнопке: зелёная — сервис реально работает.");
             Bullet("Блик и свечение показывают, что режим активен.");
             Bullet("Внизу — версии zapret и Happ; у Happ ещё и пинг текущего сервера.");
-            Bullet("Справа — меню, «Свернуть» и «Скрыть в трей». Полный выход — в «Настройках».\n");
+            Bullet("Справа — «Свернуть» и «Скрыть в трей». Полный выход — в «Настройках».\n");
 
             Section("Разделы");
-            Bullet("Кнопка меню (три линии) открывает ряд иконок под панелью.");
+            Bullet("При наведении курсора на окно под панелью плавно выезжает ряд иконок.");
             Bullet("Иконки — Компоненты, Настройки, Логи, Справка.");
             Bullet("Иконки остаются над разделом; активная подсвечена.");
-            Bullet("«×» или Esc закрывают раздел, меню — весь ряд.\n");
+            Bullet("«×» или Esc закрывают раздел; отвод курсора прячет панель иконок.\n");
 
             Section("Шрифт и прозрачность");
             Bullet("В «Настройках»: шрифт — мелкий, обычный, крупный (сразу).");
@@ -84,7 +84,7 @@ namespace VpnZapretTray
 
             Section("Первый запуск");
             Bullet("Запустите VpnZapretTray.exe и подтвердите UAC.");
-            Bullet("Кнопка меню (три линии) → «Компоненты»: укажите пути.");
+            Bullet("Наведите курсор на окно → «Компоненты»: укажите пути.");
             Bullet("В «Настройках» выберите стратегию запрета.");
             Bullet("Переключайте режимы кнопками.\n");
 
@@ -100,7 +100,7 @@ namespace VpnZapretTray
             Body("Happ:\nhttps://github.com/Happ-proxy/happ-desktop/releases\n");
 
             Selection(8.5f, false, Theme.Dim);
-            _text.AppendText("VPN / Запрет v1.8.0");
+            _text.AppendText("ApexGate · VPN / Запрет v1.8.0");
 
             _text.SelectionStart = 0;
             _text.SelectionLength = 0;

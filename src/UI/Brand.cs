@@ -8,8 +8,8 @@ using System.IO;
 namespace VpnZapretTray
 {
     /// <summary>
-    /// Фирменный знак: градиентный шестиугольник и «Z» с волной на нижней перекладине.
-    /// Один источник графики для окна, иконки приложения и трея.
+    /// Фирменный знак: стилизованная птичка-крыло с хохолком и восходящей стрелкой.
+    /// Без посторонних полос и без буквы Z.
     /// </summary>
     public static class Brand
     {
@@ -19,69 +19,76 @@ namespace VpnZapretTray
 
         public static void Mark(Graphics g, RectangleF r)
         {
-            using (GraphicsPath shape = Hexagon(r, 0f))
-            using (LinearGradientBrush brush = Gradient(r, Teal, Blue, Violet))
+            using (GraphicsPath wingOuter = WingOuterPath(r))
+            using (LinearGradientBrush b1 = new LinearGradientBrush(
+                new PointF(r.Left, r.Bottom), new PointF(r.Right, r.Top), Teal, Violet))
             {
-                g.FillPath(brush, shape);
+                g.FillPath(b1, wingOuter);
             }
 
-            using (GraphicsPath inner = Hexagon(r, 0.075f))
-            using (Pen line = new Pen(Color.FromArgb(55, 255, 255, 255), Math.Max(0.8f, r.Width * 0.012f)))
+            using (GraphicsPath wingInner = WingInnerPath(r))
+            using (LinearGradientBrush b2 = new LinearGradientBrush(
+                new PointF(r.Left, r.Bottom), new PointF(r.Right, r.Top), Violet, Teal))
             {
-                g.DrawPath(line, inner);
+                g.FillPath(b2, wingInner);
             }
 
-            DrawWaveZ(g, r, Color.White, r.Width * 0.085f);
+            using (GraphicsPath crestArrow = CrestArrowPath(r))
+            using (LinearGradientBrush b3 = new LinearGradientBrush(
+                new PointF(r.Left, r.Bottom), new PointF(r.Right, r.Top), Blue, Teal))
+            {
+                ColorBlend blend = new ColorBlend(3);
+                blend.Colors = new Color[] { Blue, Teal, Color.FromArgb(222, 245, 255) };
+                blend.Positions = new float[] { 0f, 0.58f, 1f };
+                b3.InterpolationColors = blend;
+                g.FillPath(b3, crestArrow);
+            }
         }
 
         public static void Tray(Graphics g, Mode mode, RectangleF r)
         {
-            Color start;
-            Color end;
+            Color wingCol;
+            Color arrowCol;
 
             if (mode == Mode.Off)
             {
-                start = Color.FromArgb(112, 120, 138);
-                end = Color.FromArgb(72, 79, 96);
+                wingCol = Color.FromArgb(115, 124, 144);
+                arrowCol = Color.FromArgb(74, 82, 98);
             }
             else if (mode == Mode.Vpn)
             {
-                start = Violet;
-                end = Blue;
+                wingCol = Violet;
+                arrowCol = Color.White;
             }
             else
             {
-                start = Teal;
-                end = Blue;
+                wingCol = Teal;
+                arrowCol = Color.White;
             }
 
-            using (GraphicsPath shape = Hexagon(r, 0f))
-            using (LinearGradientBrush fill = new LinearGradientBrush(
-                new PointF(r.Left, r.Top), new PointF(r.Right, r.Bottom), start, end))
+            using (GraphicsPath wingOuter = WingOuterPath(r))
+            using (SolidBrush wb = new SolidBrush(wingCol))
             {
-                g.FillPath(fill, shape);
+                g.FillPath(wb, wingOuter);
+            }
 
-                using (Pen outline = new Pen(Color.FromArgb(120, 255, 255, 255),
-                    Math.Max(0.6f, r.Width * 0.025f)))
-                {
-                    g.DrawPath(outline, shape);
-                }
+            using (GraphicsPath crestArrow = CrestArrowPath(r))
+            using (SolidBrush ab = new SolidBrush(arrowCol))
+            {
+                g.FillPath(ab, crestArrow);
             }
 
             if (mode == Mode.Off)
             {
-                using (Pen slash = new Pen(Color.FromArgb(230, 245, 248, 255), r.Width * 0.075f))
+                using (Pen slash = new Pen(Color.FromArgb(230, 245, 248, 255), Math.Max(1.3f, r.Width * 0.085f)))
                 {
                     slash.StartCap = LineCap.Round;
                     slash.EndCap = LineCap.Round;
-                    g.DrawLine(slash, r.X + r.Width * 0.34f, r.Y + r.Height * 0.66f,
-                        r.X + r.Width * 0.66f, r.Y + r.Height * 0.34f);
+                    g.DrawLine(slash,
+                        r.X + r.Width * 0.28f, r.Y + r.Height * 0.72f,
+                        r.X + r.Width * 0.72f, r.Y + r.Height * 0.28f);
                 }
-                return;
             }
-
-            DrawWaveZ(g, new RectangleF(r.X + r.Width * 0.06f, r.Y + r.Height * 0.08f,
-                r.Width * 0.88f, r.Height * 0.84f), Color.White, r.Width * 0.070f);
         }
 
         public static Bitmap RenderMark(int size)
@@ -90,6 +97,7 @@ namespace VpnZapretTray
             using (Graphics g = Graphics.FromImage(bmp))
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
                 g.Clear(Color.Transparent);
                 Mark(g, new RectangleF(0.5f, 0.5f, size - 1f, size - 1f));
             }
@@ -145,63 +153,45 @@ namespace VpnZapretTray
             }
         }
 
-        private static LinearGradientBrush Gradient(RectangleF r, Color a, Color b, Color c)
+        private static PointF P(RectangleF r, float nx, float ny)
         {
-            LinearGradientBrush brush = new LinearGradientBrush(
-                new PointF(r.Left, r.Top), new PointF(r.Right, r.Bottom), a, c);
-
-            ColorBlend blend = new ColorBlend(3);
-            blend.Colors = new Color[] { a, b, c };
-            blend.Positions = new float[] { 0f, 0.55f, 1f };
-            brush.InterpolationColors = blend;
-            return brush;
+            return new PointF(r.X + r.Width * nx, r.Y + r.Height * ny);
         }
 
-        private static GraphicsPath Hexagon(RectangleF r, float inset)
+        private static GraphicsPath WingOuterPath(RectangleF r)
         {
-            float cx = r.X + r.Width / 2f;
-            float cy = r.Y + r.Height / 2f;
-            float sx = r.Width * (0.46f - inset);
-            float sy = r.Height * (0.48f - inset);
-
             GraphicsPath path = new GraphicsPath();
-            path.AddPolygon(new PointF[]
-            {
-                new PointF(cx, cy - sy),
-                new PointF(cx + sx, cy - sy * 0.52f),
-                new PointF(cx + sx, cy + sy * 0.52f),
-                new PointF(cx, cy + sy),
-                new PointF(cx - sx, cy + sy * 0.52f),
-                new PointF(cx - sx, cy - sy * 0.52f)
-            });
+            path.AddBezier(P(r, 0.08f, 0.76f), P(r, 0.09f, 0.42f), P(r, 0.28f, 0.16f), P(r, 0.54f, 0.10f));
+            path.AddBezier(P(r, 0.54f, 0.10f), P(r, 0.41f, 0.24f), P(r, 0.32f, 0.40f), P(r, 0.29f, 0.53f));
+            path.AddBezier(P(r, 0.29f, 0.53f), P(r, 0.20f, 0.59f), P(r, 0.13f, 0.67f), P(r, 0.08f, 0.76f));
             path.CloseFigure();
             return path;
         }
 
-        private static void DrawWaveZ(Graphics g, RectangleF r, Color color, float width)
+        private static GraphicsPath WingInnerPath(RectangleF r)
         {
-            float x = r.X;
-            float y = r.Y;
-            float w = r.Width;
-            float h = r.Height;
+            GraphicsPath path = new GraphicsPath();
+            path.AddBezier(P(r, 0.13f, 0.84f), P(r, 0.19f, 0.63f), P(r, 0.32f, 0.46f), P(r, 0.47f, 0.36f));
+            path.AddBezier(P(r, 0.47f, 0.36f), P(r, 0.39f, 0.48f), P(r, 0.34f, 0.60f), P(r, 0.33f, 0.69f));
+            path.AddBezier(P(r, 0.33f, 0.69f), P(r, 0.25f, 0.74f), P(r, 0.19f, 0.79f), P(r, 0.13f, 0.84f));
+            path.CloseFigure();
+            return path;
+        }
 
-            using (GraphicsPath path = new GraphicsPath())
-            {
-                path.AddLine(x + w * 0.30f, y + h * 0.32f, x + w * 0.70f, y + h * 0.32f);
-                path.AddLine(x + w * 0.70f, y + h * 0.32f, x + w * 0.34f, y + h * 0.66f);
-                path.AddBezier(x + w * 0.34f, y + h * 0.66f,
-                    x + w * 0.46f, y + h * 0.58f,
-                    x + w * 0.60f, y + h * 0.74f,
-                    x + w * 0.72f, y + h * 0.66f);
-
-                using (Pen pen = new Pen(color, Math.Max(1.3f, width)))
-                {
-                    pen.StartCap = LineCap.Round;
-                    pen.EndCap = LineCap.Round;
-                    pen.LineJoin = LineJoin.Round;
-                    g.DrawPath(pen, path);
-                }
-            }
+        private static GraphicsPath CrestArrowPath(RectangleF r)
+        {
+            GraphicsPath path = new GraphicsPath();
+            path.AddBezier(P(r, 0.22f, 0.90f), P(r, 0.42f, 0.75f), P(r, 0.58f, 0.56f), P(r, 0.71f, 0.36f));
+            path.AddLine(P(r, 0.71f, 0.36f), P(r, 0.56f, 0.31f));
+            path.AddLine(P(r, 0.56f, 0.31f), P(r, 0.68f, 0.24f));
+            path.AddLine(P(r, 0.68f, 0.24f), P(r, 0.63f, 0.17f));
+            path.AddLine(P(r, 0.63f, 0.17f), P(r, 0.91f, 0.12f));
+            path.AddLine(P(r, 0.91f, 0.12f), P(r, 0.87f, 0.43f));
+            path.AddLine(P(r, 0.87f, 0.43f), P(r, 0.81f, 0.38f));
+            path.AddBezier(P(r, 0.81f, 0.38f), P(r, 0.67f, 0.58f), P(r, 0.49f, 0.78f), P(r, 0.32f, 0.89f));
+            path.AddBezier(P(r, 0.32f, 0.89f), P(r, 0.27f, 0.90f), P(r, 0.24f, 0.90f), P(r, 0.22f, 0.90f));
+            path.CloseFigure();
+            return path;
         }
     }
 }

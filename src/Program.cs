@@ -58,7 +58,7 @@ namespace VpnZapretTray
             catch (Exception ex)
             {
                 Log.Error("Фатальная ошибка", ex);
-                MessageBox.Show(ex.ToString(), "VPN / Запрет",
+                MessageBox.Show(ex.ToString(), "ApexGate · VPN / Запрет",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally

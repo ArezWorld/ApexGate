@@ -6,12 +6,12 @@ using System.Windows.Forms;
 namespace VpnZapretTray
 {
     /// <summary>
-    /// Ряд иконок разделов, который выезжает под основной панелью.
+    /// Ряд иконок разделов, плавно выезжающий из-под основной панели при наведении на окно.
     /// </summary>
     public class NavDock : Control
     {
         private const int W = 190;
-        private const int H = 54;
+        private const int H = 50;
         private const int Btn = 34;
         private const int Gap = 10;
         private const int Pad = 12;
@@ -43,7 +43,7 @@ namespace VpnZapretTray
             tab.Accent = accent;
             tab.BackColor = Theme.Card;
             tab.Size = new Size(Ui.S(Btn), Ui.S(Btn));
-            tab.Location = new Point(Ui.S(Pad + index * (Btn + Gap)), Ui.S(10));
+            tab.Location = new Point(Ui.S(Pad + index * (Btn + Gap)), Ui.S(8));
 
             tab.Click += delegate
             {
@@ -61,6 +61,14 @@ namespace VpnZapretTray
             SetTab(_tabs[1], kind == SheetKind.Settings);
             SetTab(_tabs[2], kind == SheetKind.Logs);
             SetTab(_tabs[3], kind == SheetKind.Help);
+        }
+
+        public void StepAnimations()
+        {
+            for (int i = 0; i < _tabs.Length; i++)
+            {
+                if (_tabs[i] != null) _tabs[i].StepAnimation();
+            }
         }
 
         private static void SetTab(IconTab tab, bool active)
@@ -88,7 +96,7 @@ namespace VpnZapretTray
             using (Pen border = new Pen(Theme.Border, 1f))
                 Theme.DrawRound(g, border, card, 14f);
 
-            using (Pen shine = new Pen(Color.FromArgb(26, 255, 255, 255), 1f))
+            using (Pen shine = new Pen(Color.FromArgb(28, 255, 255, 255), 1f))
                 g.DrawLine(shine, 16f, 1.5f, width - 16f, 1.5f);
         }
 
@@ -99,7 +107,7 @@ namespace VpnZapretTray
             for (int i = 0; i < _tabs.Length; i++)
             {
                 if (_tabs[i] == null) continue;
-                _tabs[i].Location = new Point(Ui.S(Pad + i * (Btn + Gap)), Ui.S(10));
+                _tabs[i].Location = new Point(Ui.S(Pad + i * (Btn + Gap)), Ui.S(8));
                 _tabs[i].Size = new Size(Ui.S(Btn), Ui.S(Btn));
             }
         }

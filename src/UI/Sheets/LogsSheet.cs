@@ -19,7 +19,7 @@ namespace VpnZapretTray
 
             _text = new RichTextBox();
             _text.Location = new Point(Ui.S(0), Ui.S(18));
-            _text.Size = new Size(Ui.S(380), Ui.S(172));
+            _text.Size = new Size(Ui.S(380), Ui.S(158));
             _text.BorderStyle = BorderStyle.None;
             _text.BackColor = Theme.Bg;
             _text.ForeColor = Theme.Text;
@@ -33,17 +33,17 @@ namespace VpnZapretTray
 
             TextScroll scroll = new TextScroll(_text);
             scroll.Location = new Point(Ui.S(382), Ui.S(18));
-            scroll.Size = new Size(Ui.S(6), Ui.S(172));
+            scroll.Size = new Size(Ui.S(6), Ui.S(158));
             Controls.Add(scroll);
 
-            FlatButton refresh = AddButton("Обновить", 0, 198, 112, 28, ButtonStyle.Normal);
+            FlatButton refresh = AddButton("Обновить", 0, 184, 112, 28, ButtonStyle.Normal);
             refresh.Icon = IconKind.Refresh;
             refresh.Click += delegate { LoadLog(); };
 
-            FlatButton open = AddButton("Открыть файл", 120, 198, 120, 28, ButtonStyle.Normal);
+            FlatButton open = AddButton("Открыть файл", 120, 184, 120, 28, ButtonStyle.Normal);
             open.Click += delegate { OpenTarget(false); };
 
-            FlatButton folder = AddButton("Папка", 248, 198, 90, 28, ButtonStyle.Normal);
+            FlatButton folder = AddButton("Папка", 248, 184, 90, 28, ButtonStyle.Normal);
             folder.Click += delegate { OpenTarget(true); };
         }
 
