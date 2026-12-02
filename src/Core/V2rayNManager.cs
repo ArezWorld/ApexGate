@@ -82,7 +82,7 @@ namespace VpnZapretTray
         /// </summary>
         public bool IsTunUp()
         {
-            return HasXrayTunAdapter() && IsSocksListening();
+            return IsRunning() && HasXrayTunAdapter() && IsSocksListening();
         }
 
         public string GetStatusText()
@@ -170,7 +170,7 @@ namespace VpnZapretTray
             {
                 if (IsRunning() && HasXrayTunAdapter() && IsSocksListening())
                 {
-                    Thread.Sleep(800);
+                    Thread.Sleep(1500);
                     CheckExitIp();
                     Log.Info("v2rayN: TUN готов, IP=" + (_lastExitIp.Length > 0 ? _lastExitIp : "не проверен"));
                     return;

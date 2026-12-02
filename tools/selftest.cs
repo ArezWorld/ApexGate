@@ -52,6 +52,15 @@ namespace VpnZapretTray
             sb.AppendLine("Happ running: " + h.IsRunning());
             sb.AppendLine("Tunnel up: " + h.IsTunnelUp());
             sb.AppendLine("Happ status: " + h.GetStatusText());
+
+            V2rayNManager v = new V2rayNManager(s);
+            sb.AppendLine("v2rayN path: " + (v.ResolvePath() ?? "<null>"));
+            sb.AppendLine("v2rayN version: " + v.Version);
+            sb.AppendLine("v2rayN running: " + v.IsRunning());
+            sb.AppendLine("v2rayN TUN up: " + v.IsTunUp());
+            sb.AppendLine("v2rayN status: " + v.GetStatusText());
+            if (v.IsTunUp()) sb.AppendLine("v2rayN exit IP: " + v.GetExitIp());
+
             sb.AppendLine("Autostart: " + Autostart.IsEnabled());
             sb.AppendLine("Zapret installed: " + UpdateChecker.GetZapretInstalled(z.Dir));
             sb.AppendLine("Happ installed: " + UpdateChecker.GetHappInstalled(s.HappPath));

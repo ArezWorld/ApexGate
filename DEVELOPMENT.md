@@ -56,7 +56,6 @@ src\
     NavDock.cs        — ряд иконок разделов под панелью
     Sheet.cs          — карточка раздела
     SheetContent.cs   — база блоков меню
-    IconTab.cs        — круглая иконка-кнопка
     FlatButton.cs     — скруглённая кнопка
     Toggle.cs         — переключатель
     TextScroll.cs     — тонкий скроллбар

@@ -35,7 +35,6 @@ namespace VpnZapretTray
         private readonly HelpSheet _helpSheet;
 
         private readonly Timer _anim;
-        private readonly Timer _resize;
         private readonly Timer _hoverWatch;
 
         private Mode _mode = Mode.Off;
@@ -51,7 +50,6 @@ namespace VpnZapretTray
 
         private DateTime _versionsAt = DateTime.MinValue;
         private DateTime _leaveSince = DateTime.MinValue;
-        private int _targetHeight;
         private bool _dockOpen;
         private bool _forceClose;
 
@@ -124,10 +122,6 @@ namespace VpnZapretTray
                 _strip.Step();
                 if (_dock != null) _dock.Step();
             };
-
-            _resize = new Timer();
-            _resize.Interval = 15;
-            _resize.Tick += delegate { ResizeTick(); };
 
             _hoverWatch = new Timer();
             _hoverWatch.Interval = 55;
@@ -399,16 +393,12 @@ namespace VpnZapretTray
         /// </summary>
         private void SetWindowHeight(int logicalHeight)
         {
-            _resize.Stop();
-
             int target = Ui.S(logicalHeight);
             Screen screen = Screen.FromControl(this);
             Rectangle area = screen.WorkingArea;
 
             if (Top + target > area.Bottom - Ui.S(8))
                 Top = Math.Max(area.Top + Ui.S(8), area.Bottom - target - Ui.S(8));
-
-            _targetHeight = target;
 
             if (ClientSize.Height != target)
                 ClientSize = new Size(ClientSize.Width, target);
@@ -422,19 +412,6 @@ namespace VpnZapretTray
 
             if (_sheet != null && _sheet.Visible)
                 _sheet.Refresh();
-        }
-
-        private void ResizeTo(int logicalHeight)
-        {
-            int target = Ui.S(logicalHeight);
-            Screen screen = Screen.FromControl(this);
-            Rectangle area = screen.WorkingArea;
-
-            if (Top + target > area.Bottom - Ui.S(8))
-                Top = Math.Max(area.Top + Ui.S(8), area.Bottom - target - Ui.S(8));
-
-            _targetHeight = target;
-            _resize.Start();
         }
 
         private void UpdateSlidingPositions()
@@ -457,33 +434,6 @@ namespace VpnZapretTray
             }
 
             ApplyRegion();
-        }
-
-        private void ResizeTick()
-        {
-            int diff = _targetHeight - ClientSize.Height;
-
-            if (Math.Abs(diff) <= 1)
-            {
-                ClientSize = new Size(ClientSize.Width, _targetHeight);
-                UpdateSlidingPositions();
-                _resize.Stop();
-
-                if (_targetHeight == Ui.S(BaseHeight))
-                {
-                    _sheet.HideContent();
-                    _dock.SetActive(SheetKind.None);
-                }
-
-                ApplyRegion();
-                return;
-            }
-
-            int step = (int)Math.Round(diff * 0.36);
-            if (step == 0) step = diff > 0 ? 1 : -1;
-
-            ClientSize = new Size(ClientSize.Width, ClientSize.Height + step);
-            UpdateSlidingPositions();
         }
 
         public void ShowFromTray()
@@ -692,7 +642,6 @@ namespace VpnZapretTray
             if (disposing)
             {
                 _anim.Dispose();
-                _resize.Dispose();
                 _hoverWatch.Dispose();
 
                 if (_settingsSheet != null) _settingsSheet.Dispose();
