@@ -9,7 +9,8 @@ namespace VpnZapretTray
     {
         Off = 0,
         Zapret = 1,
-        Vpn = 2
+        Vpn = 2,
+        V2rayN = 3
     }
 
     public static class Ui
@@ -34,13 +35,15 @@ namespace VpnZapretTray
         {
             if (mode == Mode.Zapret) return "Запрет";
             if (mode == Mode.Vpn) return "Happ";
+            if (mode == Mode.V2rayN) return "v2rayN";
             return "Выключено";
         }
 
         public static string Short(Mode mode)
         {
             if (mode == Mode.Zapret) return "запрет";
-            if (mode == Mode.Vpn) return "VPN";
+            if (mode == Mode.Vpn) return "Happ";
+            if (mode == Mode.V2rayN) return "v2rayN";
             return "выкл";
         }
 
@@ -48,6 +51,7 @@ namespace VpnZapretTray
         {
             if (mode == Mode.Zapret) return Theme.AccentZapret;
             if (mode == Mode.Vpn) return Theme.AccentVpn;
+            if (mode == Mode.V2rayN) return Theme.AccentV2ray;
             return Theme.AccentOff;
         }
     }
@@ -70,6 +74,7 @@ namespace VpnZapretTray
         public static Color Dim = Color.FromArgb(104, 113, 134);
         public static Color AccentZapret = Color.FromArgb(77, 163, 255);
         public static Color AccentVpn = Color.FromArgb(155, 124, 255);
+        public static Color AccentV2ray = Color.FromArgb(255, 178, 92);
         public static Color AccentOff = Color.FromArgb(120, 130, 150);
         public static Color BrandTeal = Color.FromArgb(47, 211, 192);
         public static Color BrandViolet = Color.FromArgb(155, 124, 255);

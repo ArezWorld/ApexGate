@@ -60,6 +60,11 @@ namespace VpnZapretTray
                 wingCol = Violet;
                 arrowCol = Color.White;
             }
+            else if (mode == Mode.V2rayN)
+            {
+                wingCol = Theme.AccentV2ray;
+                arrowCol = Color.White;
+            }
             else
             {
                 wingCol = Teal;

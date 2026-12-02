@@ -91,6 +91,40 @@ namespace VpnZapretTray
             return "";
         }
 
+        public static string V2rayNExe()
+        {
+            string[] guesses = new string[]
+            {
+                @"C:\v2rayN-windows-64\v2rayN.exe",
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                    @"Downloads\v2rayN-windows-64\v2rayN.exe"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+                    @"v2rayN-windows-64\v2rayN.exe")
+            };
+
+            foreach (string g in guesses)
+            {
+                if (File.Exists(g)) return g;
+            }
+
+            try
+            {
+                foreach (Process p in Process.GetProcessesByName("v2rayN"))
+                {
+                    try
+                    {
+                        string path = p.MainModule.FileName;
+                        if (!string.IsNullOrEmpty(path) && File.Exists(path)) return path;
+                    }
+                    catch { }
+                    finally { p.Dispose(); }
+                }
+            }
+            catch { }
+
+            return @"C:\v2rayN-windows-64\v2rayN.exe";
+        }
+
         private static string HappFromRegistry()
         {
             string[] keys = new string[]

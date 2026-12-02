@@ -19,7 +19,8 @@ namespace VpnZapretTray
         External,
         Check,
         Minimize,
-        Menu
+        Menu,
+        V2rayN
     }
 
     /// <summary>
@@ -31,6 +32,7 @@ namespace VpnZapretTray
         {
             if (mode == Mode.Zapret) return IconKind.Shield;
             if (mode == Mode.Vpn) return IconKind.Globe;
+            if (mode == Mode.V2rayN) return IconKind.V2rayN;
             return IconKind.Power;
         }
 
@@ -58,6 +60,7 @@ namespace VpnZapretTray
                     case IconKind.Check: Check(g, p, r); break;
                     case IconKind.Minimize: Minimize(g, p, r); break;
                     case IconKind.Menu: Menu(g, p, r); break;
+                    case IconKind.V2rayN: V2rayN(g, p, r); break;
                 }
             }
         }
@@ -250,6 +253,22 @@ namespace VpnZapretTray
             g.DrawLine(p, P(r, 0.24f, 0.36f), P(r, 0.76f, 0.36f));
             g.DrawLine(p, P(r, 0.24f, 0.52f), P(r, 0.76f, 0.52f));
             g.DrawLine(p, P(r, 0.24f, 0.68f), P(r, 0.76f, 0.68f));
+        }
+
+        private static void V2rayN(Graphics g, Pen p, RectangleF r)
+        {
+            g.DrawLines(p, new PointF[]
+            {
+                P(r, 0.12f, 0.22f),
+                P(r, 0.50f, 0.80f),
+                P(r, 0.88f, 0.22f)
+            });
+
+            g.DrawEllipse(p,
+                r.X + r.Width * 0.42f,
+                r.Y + r.Height * 0.02f,
+                r.Width * 0.16f,
+                r.Height * 0.16f);
         }
     }
 }

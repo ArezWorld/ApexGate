@@ -63,6 +63,20 @@ namespace VpnZapretTray
             catch { return ""; }
         }
 
+        public static string GetV2rayNInstalled(string path)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(path) || !File.Exists(path)) return "";
+
+                FileVersionInfo info = FileVersionInfo.GetVersionInfo(path);
+                string v = info.FileVersion;
+                if (string.IsNullOrEmpty(v)) v = info.ProductVersion;
+                return Normalize(v);
+            }
+            catch { return ""; }
+        }
+
         public static string CheckZapretLatest()
         {
             string v = TryDownloadText(ZapretVersionUrl);
