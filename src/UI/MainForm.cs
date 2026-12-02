@@ -284,24 +284,35 @@ namespace VpnZapretTray
             if (_dock == null) return;
 
             int x = Left + (ClientSize.Width - _dock.Width) / 2;
-            int y = Top + Ui.S(H + DockGap);
+            int panelTop = Top;
+            int panelBottom = Top + Ui.S(H);
+            int shownY = panelBottom + Ui.S(DockGap);
+            int edge = panelBottom;
+            bool fromBelow = true;
 
-            // Если снизу нет места, показываем док над панелью.
+            // Если снизу нет места, док выезжает сверху из-за верхней кромки панели.
             Screen screen = Screen.FromControl(this);
             Rectangle area = screen.WorkingArea;
             int margin = Ui.S(4);
 
-            if (y + _dock.Height > area.Bottom - margin)
+            if (shownY + _dock.Height > area.Bottom - margin)
             {
-                int above = Top - Ui.S(DockGap) - _dock.Height;
+                int above = panelTop - Ui.S(DockGap) - _dock.Height;
 
                 if (above >= area.Top + margin)
-                    y = above;
+                {
+                    shownY = above;
+                    edge = panelTop;
+                    fromBelow = false;
+                }
                 else
-                    y = Math.Max(area.Top + margin, area.Bottom - _dock.Height - margin);
+                {
+                    shownY = Math.Max(area.Top + margin,
+                        area.Bottom - _dock.Height - margin);
+                }
             }
 
-            _dock.Location = new Point(x, y);
+            _dock.SetAnchor(new Point(x, shownY), edge, fromBelow);
         }
 
         public void OpenMenu()
@@ -447,15 +458,36 @@ namespace VpnZapretTray
             UpdateVersions();
             _settingsSheet.RefreshData();
 
+            // «Открыть приложение» показывает только панель, без ранее открытого раздела.
+            ResetToPanel();
+
             if (!Visible) Show();
             if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
-
-            _dockOpen = false;
-            if (_dock != null) _dock.HideNow();
 
             Activate();
             BringToFront();
             UpdateAnimationState();
+        }
+
+        private void ResetToPanel()
+        {
+            _resize.Stop();
+            _targetHeight = Ui.S(BaseHeight);
+
+            if (_sheet != null) _sheet.HideContent();
+            if (_dock != null)
+            {
+                _dock.SetActive(SheetKind.None);
+                _dock.HideNow();
+            }
+
+            _dockOpen = false;
+
+            int height = Ui.S(BaseHeight);
+            if (ClientSize.Height != height)
+                ClientSize = new Size(ClientSize.Width, height);
+
+            UpdateSlidingPositions();
         }
 
         public void CloseForExit()
@@ -492,7 +524,6 @@ namespace VpnZapretTray
             if (_dock != null)
             {
                 if (!run) _dock.HideNow();
-                else if (_dockOpen) ShowDockWindow();
             }
         }
 
@@ -567,7 +598,7 @@ namespace VpnZapretTray
                 Native.DeleteObject(card);
             }
 
-            if (Native.SetWindowRgn(Handle, region, true) == 0)
+            if (Native.SetWindowRgn(Handle, region, false) == 0)
                 Native.DeleteObject(region);
         }
 

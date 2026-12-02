@@ -104,6 +104,12 @@ namespace VpnZapretTray
             int x, int y, int cx, int cy, uint flags);
 
         [DllImport("user32.dll")]
+        public static extern int GetWindowLong(IntPtr hWnd, int index);
+
+        [DllImport("user32.dll")]
+        public static extern int SetWindowLong(IntPtr hWnd, int index, int newValue);
+
+        [DllImport("user32.dll")]
         public static extern bool ReleaseCapture();
 
         [DllImport("user32.dll")]

@@ -34,9 +34,14 @@ namespace VpnZapretTray
         private readonly Tab[] _tabs = new Tab[4];
         private readonly ToolTip _tip = new ToolTip();
 
-        private float _appear;
-        private float _appearTarget;
+        private float _slide;
+        private float _slideTarget;
         private float _appOpacity = 1f;
+        private Point _shownLocation;
+        private Point _hiddenLocation;
+        private bool _slideFromBelow = true;
+        private int _clipScreenY;
+        private bool _clickThrough;
         private int _hoverIndex = -1;
         private int _pressedIndex = -1;
         private bool _dirty = true;
@@ -75,17 +80,44 @@ namespace VpnZapretTray
 
         public bool IsDockVisible
         {
-            get { return Visible && _appear > 0.01f; }
+            get { return Visible && _slide > 0.01f; }
+        }
+
+        /// <summary>
+        /// Точка, где док полностью виден, и край панели, из-под которого он выезжает.
+        /// </summary>
+        public void SetAnchor(Point shownLocation, int panelEdgeScreenY, bool fromBelow)
+        {
+            _shownLocation = shownLocation;
+            _clipScreenY = panelEdgeScreenY;
+            _slideFromBelow = fromBelow;
+
+            _hiddenLocation = fromBelow
+                ? new Point(shownLocation.X, panelEdgeScreenY - Height)
+                : new Point(shownLocation.X, panelEdgeScreenY);
+
+            ApplySlideLocation();
         }
 
         public void ShowDock()
         {
-            _appearTarget = 1f;
+            _slideTarget = 1f;
 
             if (!Visible)
             {
-                _appear = 0.01f;
+                _slide = 0f;
+                ApplySlideLocation();
+
+                // Заранее заливаем слой прозрачностью, чтобы при Show не мелькнул чёрный прямоугольник.
+                IntPtr handle = Handle;
+                SetClickThrough(true);
+                RenderEmpty();
+
                 Show();
+
+                // Поднимаем док над обычными окнами, но не делаем его TopMost.
+                Native.SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0,
+                    0x0001 | 0x0002 | 0x0010); // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
             }
 
             if (!_loggedShow)
@@ -94,29 +126,60 @@ namespace VpnZapretTray
                 Log.Info("Док: показ " + Left + "," + Top + " " + Width + "x" + Height);
             }
 
-            // Поднимаем док над обычными окнами, но не делаем его TopMost.
-            Native.SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0,
-                0x0001 | 0x0002 | 0x0010); // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
-
             _dirty = true;
             Render();
         }
 
         public void HideDock()
         {
-            _appearTarget = 0f;
+            _slideTarget = 0f;
             _dirty = true;
         }
 
         public void HideNow()
         {
-            _appearTarget = 0f;
-            _appear = 0f;
+            _slideTarget = 0f;
+            _slide = 0f;
             _pressedIndex = -1;
             SetHover(-1);
+            ApplySlideLocation();
 
             try { _tip.Hide(this); } catch { }
             if (Visible) Hide();
+        }
+
+        private void ApplySlideLocation()
+        {
+            if (_shownLocation == Point.Empty && _hiddenLocation == Point.Empty) return;
+
+            float t = _slide;
+
+            int x = _hiddenLocation.X +
+                    (int)Math.Round((_shownLocation.X - _hiddenLocation.X) * t);
+            int y = _hiddenLocation.Y +
+                    (int)Math.Round((_shownLocation.Y - _hiddenLocation.Y) * t);
+
+            Location = new Point(x, y);
+        }
+
+        /// <summary>
+        /// Пока док выезжает из-под панели, он не должен перехватывать мышь.
+        /// </summary>
+        private void SetClickThrough(bool value)
+        {
+            if (_clickThrough == value) return;
+            _clickThrough = value;
+
+            try
+            {
+                int style = Native.GetWindowLong(Handle, -20); // GWL_EXSTYLE
+
+                if (value) style |= 0x20; // WS_EX_TRANSPARENT
+                else style &= ~0x20;
+
+                Native.SetWindowLong(Handle, -20, style);
+            }
+            catch { }
         }
 
         public void SetActive(SheetKind kind)
@@ -177,21 +240,23 @@ namespace VpnZapretTray
                 }
             }
 
-            float diff = _appearTarget - _appear;
+            float diff = _slideTarget - _slide;
             if (Math.Abs(diff) > 0.005f)
             {
-                _appear += diff * 0.32f;
+                _slide += diff * 0.40f;
+                ApplySlideLocation();
                 changed = true;
             }
-            else if (_appear != _appearTarget)
+            else if (_slide != _slideTarget)
             {
-                _appear = _appearTarget;
+                _slide = _slideTarget;
+                ApplySlideLocation();
                 changed = true;
             }
 
-            if (_appearTarget == 0f && _appear <= 0.01f)
+            if (_slideTarget == 0f && _slide <= 0.01f)
             {
-                _appear = 0f;
+                _slide = 0f;
 
                 if (Visible)
                 {
@@ -200,10 +265,13 @@ namespace VpnZapretTray
                 }
             }
 
-            if (!_loggedVisible && _appear >= 0.9f)
+            if (IsHandleCreated)
+                SetClickThrough(!(_slideTarget > 0f && _slide >= 0.99f));
+
+            if (!_loggedVisible && _slide >= 0.9f)
             {
                 _loggedVisible = true;
-                Log.Info("Док: появился, alpha=" + (int)Math.Round(_appear * _appOpacity * 255f));
+                Log.Info("Док: выехал, alpha=" + (int)Math.Round(_appOpacity * 255f));
             }
 
             if (changed || _dirty) Render();
@@ -309,11 +377,22 @@ namespace VpnZapretTray
         private void Render()
         {
             if (!IsHandleCreated || !Visible) return;
-            if (_appear <= 0.001f) return;
 
             int w = Width;
             int h = Height;
             if (w <= 0 || h <= 0) return;
+
+            // Выезд из-под панели: рисуем только ту часть, которая уже вышла.
+            int clip = _clipScreenY - Top;
+
+            if (_slideFromBelow)
+            {
+                if (clip >= h) { RenderEmpty(); return; }
+            }
+            else
+            {
+                if (clip <= 0) { RenderEmpty(); return; }
+            }
 
             using (Bitmap bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb))
             {
@@ -323,6 +402,26 @@ namespace VpnZapretTray
                     g.Clear(Color.Transparent);
                     g.ScaleTransform(Ui.Scale, Ui.Scale);
 
+                    float lw = w / Ui.Scale;
+                    float lh = h / Ui.Scale;
+
+                    if (_slideFromBelow)
+                    {
+                        if (clip > 0)
+                        {
+                            float top = clip / Ui.Scale;
+                            g.SetClip(new RectangleF(0f, top, lw, lh - top));
+                        }
+                    }
+                    else
+                    {
+                        if (clip < h)
+                        {
+                            float height = clip / Ui.Scale;
+                            g.SetClip(new RectangleF(0f, 0f, lw, height));
+                        }
+                    }
+
                     for (int i = 0; i < _tabs.Length; i++)
                         DrawButton(g, i);
                 }
@@ -330,6 +429,16 @@ namespace VpnZapretTray
                 Premultiply(bmp);
                 Blit(bmp);
             }
+        }
+
+        private void RenderEmpty()
+        {
+            int w = Width;
+            int h = Height;
+            if (w <= 0 || h <= 0) return;
+
+            using (Bitmap bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb))
+                Blit(bmp, false);
         }
 
         private void DrawButton(Graphics g, int index)
@@ -424,7 +533,12 @@ namespace VpnZapretTray
 
         private void Blit(Bitmap bmp)
         {
-            if (!_loggedBlit)
+            Blit(bmp, true);
+        }
+
+        private void Blit(Bitmap bmp, bool diagnose)
+        {
+            if (diagnose && !_loggedBlit)
             {
                 _loggedBlit = true;
 
@@ -456,7 +570,7 @@ namespace VpnZapretTray
             blend.BlendOp = 0;
             blend.BlendFlags = 0;
             blend.SourceConstantAlpha = (byte)Math.Max(0,
-                Math.Min(255, (int)Math.Round(_appear * _appOpacity * 255f)));
+                Math.Min(255, (int)Math.Round(_appOpacity * 255f)));
             blend.AlphaFormat = 1;
 
             bool ok = Native.UpdateLayeredWindow(Handle, IntPtr.Zero, ref dst, ref size,
