@@ -96,7 +96,7 @@ Workflow `.github/workflows/build.yml` собирает проект на `windo
 ## Публикация
 
 ```powershell
-git tag v1.8.0
+git tag v1.9.0
 git push origin v1.8.0
 ```
 
