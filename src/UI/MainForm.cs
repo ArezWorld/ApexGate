@@ -19,6 +19,7 @@ namespace VpnZapretTray
         private const int SheetW = 420;
         private const int SheetH = 310;
         private const int SheetGap = 8;
+        private const int HoverZoneH = 30;
 
         private const int BaseHeight = H;
         private const int MenuHeight = H + DockGap + DockH + DockBottom;
@@ -152,7 +153,6 @@ namespace VpnZapretTray
         private bool IsCursorOverApp()
         {
             if (!Visible || WindowState == FormWindowState.Minimized) return false;
-            if (Form.ActiveForm != null && Form.ActiveForm != this) return false;
 
             Point pt = Cursor.Position;
             Rectangle winBounds = new Rectangle(Location, Size);
@@ -163,6 +163,31 @@ namespace VpnZapretTray
             if (_settingsSheet != null && _settingsSheet.IsStrategyMenuOpen) return true;
 
             return false;
+        }
+
+        private bool IsCursorOverTriggerZone()
+        {
+            if (!Visible || WindowState == FormWindowState.Minimized) return false;
+
+            // Док открывается только при наведении на нижнюю полосу панели,
+            // а не при попадании курсора в любое место окна.
+            Rectangle bounds = Bounds;
+            int zone = Math.Max(Ui.S(HoverZoneH), 1);
+
+            Rectangle strip = new Rectangle(bounds.Left, bounds.Bottom - zone, bounds.Width, zone);
+            strip.Inflate(Ui.S(2), Ui.S(2));
+
+            Point pt = Cursor.Position;
+            if (!strip.Contains(pt)) return false;
+
+            // Курсор действительно над окном, а не над другим приложением, которое его перекрывает.
+            Native.POINT nativePoint = new Native.POINT();
+            nativePoint.X = pt.X;
+            nativePoint.Y = pt.Y;
+
+            IntPtr under = Native.WindowFromPoint(nativePoint);
+            IntPtr root = Native.GetAncestor(under, 2); // GA_ROOT
+            return root == Handle;
         }
 
         private void HoverWatchTick()
@@ -176,7 +201,9 @@ namespace VpnZapretTray
                 return;
             }
 
-            if (IsCursorOverApp())
+            bool over = _dockOpen ? IsCursorOverApp() : IsCursorOverTriggerZone();
+
+            if (over)
             {
                 _leaveSince = DateTime.MinValue;
                 if (!_dockOpen)
@@ -371,6 +398,8 @@ namespace VpnZapretTray
                 _sheet.Location = new Point(Ui.S((W - SheetW) / 2),
                     sheetStart + (int)Math.Round((sheetEnd - sheetStart) * st));
             }
+
+            ApplyRegion();
         }
 
         private void ResizeTick()
@@ -394,6 +423,8 @@ namespace VpnZapretTray
                 {
                     _sheet.HideContent();
                 }
+
+                ApplyRegion();
                 return;
             }
 
@@ -493,8 +524,56 @@ namespace VpnZapretTray
             if (!IsHandleCreated) return;
 
             int radius = Ui.S(16);
-            IntPtr region = Native.CreateRoundRectRgn(0, 0, Width + 1, Height + 1, radius, radius);
-            Native.SetWindowRgn(Handle, region, true);
+            int panelHeight = Math.Min(ClientSize.Height, Ui.S(H));
+
+            IntPtr region = Native.CreateRoundRectRgn(0, 0, ClientSize.Width + 1, panelHeight + 1, radius, radius);
+
+            // Круглые кнопки дока: форма вырезается по их контуру, подложки под ними нет.
+            if (_dock != null && _dock.Visible)
+            {
+                Rectangle[] circles = _dock.GetCircleBounds();
+
+                for (int i = 0; i < circles.Length; i++)
+                {
+                    Rectangle c = circles[i];
+                    if (c.Width <= 0 || c.Height <= 0) continue;
+
+                    int left = _dock.Left + c.Left;
+                    int top = _dock.Top + c.Top;
+
+                    IntPtr circle = Native.CreateEllipticRgn(left, top, left + c.Width, top + c.Height);
+                    Native.CombineRgn(region, region, circle, 2); // RGN_OR
+                    Native.DeleteObject(circle);
+                }
+            }
+
+            // Карточка раздела: сохраняем прежнюю полосу фона под ней, но зона кнопок
+            // между панелью и карточкой остаётся вырезанной — там видны только кружки.
+            if (_sheet != null && _sheet.Visible)
+            {
+                int bandTop = Ui.S(MenuHeight);
+
+                IntPtr band = Native.CreateRoundRectRgn(
+                    0, bandTop, ClientSize.Width + 1, ClientSize.Height + 1, radius, radius);
+
+                Native.CombineRgn(region, region, band, 2); // RGN_OR
+                Native.DeleteObject(band);
+
+                // Пока карточка выезжает, её верхняя кромка ещё выше полосы.
+                if (_sheet.Top < bandTop)
+                {
+                    Rectangle b = _sheet.Bounds;
+
+                    IntPtr card = Native.CreateRoundRectRgn(
+                        b.Left, b.Top, b.Right + 1, bandTop + 1, radius, radius);
+
+                    Native.CombineRgn(region, region, card, 2); // RGN_OR
+                    Native.DeleteObject(card);
+                }
+            }
+
+            if (Native.SetWindowRgn(Handle, region, true) == 0)
+                Native.DeleteObject(region);
         }
 
         protected override void OnPaint(PaintEventArgs e)

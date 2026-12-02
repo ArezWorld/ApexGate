@@ -1,6 +1,5 @@
 using System;
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
 namespace VpnZapretTray
@@ -71,6 +70,20 @@ namespace VpnZapretTray
             }
         }
 
+        /// <summary>
+        /// Границы круглых кнопок в координатах дока — по ним форма вырезает область окна,
+        /// чтобы под кнопками не было прямоугольной подложки.
+        /// </summary>
+        public Rectangle[] GetCircleBounds()
+        {
+            Rectangle[] result = new Rectangle[_tabs.Length];
+
+            for (int i = 0; i < _tabs.Length; i++)
+                result[i] = _tabs[i] != null ? _tabs[i].Bounds : Rectangle.Empty;
+
+            return result;
+        }
+
         private static void SetTab(IconTab tab, bool active)
         {
             tab.SetActive(active);
@@ -78,26 +91,7 @@ namespace VpnZapretTray
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            Graphics g = e.Graphics;
-            Theme.Prepare(g);
-            g.ScaleTransform(Ui.Scale, Ui.Scale);
-
-            float width = ClientSize.Width / Ui.Scale;
-            float height = ClientSize.Height / Ui.Scale;
-
-            using (SolidBrush outside = new SolidBrush(Theme.Bg))
-                g.FillRectangle(outside, 0f, 0f, width, height);
-
-            RectangleF card = new RectangleF(0.5f, 0.5f, width - 1f, height - 1f);
-
-            using (SolidBrush fill = new SolidBrush(Theme.Card))
-                Theme.FillRound(g, fill, card, 14f);
-
-            using (Pen border = new Pen(Theme.Border, 1f))
-                Theme.DrawRound(g, border, card, 14f);
-
-            using (Pen shine = new Pen(Color.FromArgb(28, 255, 255, 255), 1f))
-                g.DrawLine(shine, 16f, 1.5f, width - 16f, 1.5f);
+            // Подложки нет: фон окна в этой зоне вырезан, видны только круглые кнопки.
         }
 
         protected override void OnResize(EventArgs e)
