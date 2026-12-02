@@ -2,16 +2,24 @@
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
 
 namespace VpnZapretTray
 {
-    public class LogsSheet : SheetContent
+    public class LogsSheet : SheetContent, IMessageFilter
     {
+        private const int WM_MOUSEWHEEL = 0x020A;
+        private const int EM_LINESCROLL = 0xB6;
+
+        [DllImport("user32.dll", CharSet = CharSet.Auto)]
+        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
         private readonly RichTextBox _text;
         private readonly Label _path;
         private readonly ToolTip _tip = new ToolTip();
+        private readonly TextScroll _scroll;
 
         public LogsSheet()
         {
@@ -32,10 +40,10 @@ namespace VpnZapretTray
             _text.TabStop = false;
             Controls.Add(_text);
 
-            TextScroll scroll = new TextScroll(_text);
-            scroll.Location = new Point(Ui.S(382), Ui.S(20));
-            scroll.Size = new Size(Ui.S(6), Ui.S(186));
-            Controls.Add(scroll);
+            _scroll = new TextScroll(_text);
+            _scroll.Location = new Point(Ui.S(382), Ui.S(20));
+            _scroll.Size = new Size(Ui.S(6), Ui.S(186));
+            Controls.Add(_scroll);
 
             FlatButton refresh = AddButton("Обновить", 0, 212, 112, 28, ButtonStyle.Normal);
             refresh.Icon = IconKind.Refresh;
@@ -46,6 +54,35 @@ namespace VpnZapretTray
 
             FlatButton folder = AddButton("Папка", 248, 212, 90, 28, ButtonStyle.Normal);
             folder.Click += delegate { OpenTarget(true); };
+
+            Application.AddMessageFilter(this);
+        }
+
+        /// <summary>
+        /// Колёсико над логом должно работать даже без фокуса на RichTextBox.
+        /// </summary>
+        public bool PreFilterMessage(ref Message m)
+        {
+            if (m.Msg != WM_MOUSEWHEEL) return false;
+            if (!_text.Visible || !_text.IsHandleCreated) return false;
+
+            Point cursor = Cursor.Position;
+            Rectangle area = _text.RectangleToScreen(_text.ClientRectangle);
+            Rectangle bar = _scroll.RectangleToScreen(_scroll.ClientRectangle);
+
+            if (!area.Contains(cursor) && !bar.Contains(cursor)) return false;
+
+            int delta = (short)((long)m.WParam >> 16);
+            if (delta == 0) return true;
+
+            int lines = SystemInformation.MouseWheelScrollLines;
+            if (lines <= 0)
+                lines = Math.Max(1, _text.ClientSize.Height / Math.Max(1, _text.Font.Height));
+
+            int scroll = delta > 0 ? -lines : lines;
+            SendMessage(_text.Handle, EM_LINESCROLL, IntPtr.Zero, (IntPtr)scroll);
+            _scroll.Invalidate();
+            return true;
         }
 
         public override void RefreshData()
@@ -116,7 +153,12 @@ namespace VpnZapretTray
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) _tip.Dispose();
+            if (disposing)
+            {
+                Application.RemoveMessageFilter(this);
+                _tip.Dispose();
+            }
+
             base.Dispose(disposing);
         }
     }
