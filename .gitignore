@@ -1,6 +1,7 @@
 ﻿# Build output
-VpnZapretTray.exe
-VpnZapretTray.old*.exe
+ApexGate.exe
+ApexGate.old*.exe
+VpnZapretTray*.exe
 *.zip
 dist/
 

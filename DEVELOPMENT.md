@@ -10,7 +10,7 @@
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-Готовый файл: `VpnZapretTray.exe`.
+Готовый файл: `ApexGate.exe`.
 
 ## Релизный архив
 
@@ -18,13 +18,13 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 powershell -ExecutionPolicy Bypass -File .\release.ps1
 ```
 
-Появится `VpnZapretTray-<версия>.zip` в корне: `exe`, `README.md`, `LICENSE`.
+Появится `ApexGate-<версия>.zip` в корне: `exe`, `README.md`, `LICENSE`.
 `DEVELOPMENT.md`, `docs`, `tools` в архив не входят.
 
 ## Проверка
 
 `tools\selftest.exe` — консольная проверка путей, стратегий и версий.
-Результат пишется в `%APPDATA%\VpnZapretTray\selftest.txt`.
+Результат пишется в `%APPDATA%\ApexGate\selftest.txt`.
 
 ## Структура
 

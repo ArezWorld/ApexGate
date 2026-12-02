@@ -39,16 +39,16 @@ $mainArgs = @(
     "/target:winexe",
     "/platform:anycpu",
     "/optimize+",
-    ("/out:" + (Join-Path $root "VpnZapretTray.exe")),
+    ("/out:" + (Join-Path $root "ApexGate.exe")),
     ("/win32manifest:" + (Join-Path $root "app.manifest")),
     ("/win32icon:" + $icon)
 ) + $refs + $sources
 
-Write-Host "Сборка VpnZapretTray.exe..."
+Write-Host "Сборка ApexGate.exe..."
 & $csc $mainArgs
 if ($LASTEXITCODE -ne 0) { throw "Ошибка компиляции: $LASTEXITCODE" }
 
-Write-Host "OK: $(Join-Path $root 'VpnZapretTray.exe')"
+Write-Host "OK: $(Join-Path $root 'ApexGate.exe')"
 
 # Необязательная консольная проверка (без прав администратора)
 $selftest = Join-Path $root "tools\selftest.cs"

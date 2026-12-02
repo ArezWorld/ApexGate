@@ -9,11 +9,11 @@ $dist = Join-Path $root "dist"
 if (Test-Path $dist) { Remove-Item $dist -Recurse -Force }
 New-Item -ItemType Directory $dist | Out-Null
 
-Copy-Item (Join-Path $root "VpnZapretTray.exe") $dist
+Copy-Item (Join-Path $root "ApexGate.exe") $dist
 Copy-Item (Join-Path $root "README.md") $dist
 Copy-Item (Join-Path $root "LICENSE") $dist
 
-$zip = Join-Path $root ("VpnZapretTray-" + $version + ".zip")
+$zip = Join-Path $root ("ApexGate-" + $version + ".zip")
 if (Test-Path $zip) { Remove-Item $zip -Force }
 
 Compress-Archive -Path (Join-Path $dist "*") -DestinationPath $zip

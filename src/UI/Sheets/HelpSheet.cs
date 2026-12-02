@@ -84,7 +84,7 @@ namespace VpnZapretTray
             Bullet("У «Запрет» есть стрелочка: выбор стратегии и «← Назад».\n");
 
             Section("Первый запуск");
-            Bullet("Запустите VpnZapretTray.exe и подтвердите UAC.");
+            Bullet("Запустите ApexGate.exe и подтвердите UAC.");
             Bullet("Наведите курсор на окно → «Компоненты»: укажите пути.");
             Bullet("В «Настройках» выберите стратегию запрета.");
             Bullet("Переключайте режимы кнопками.\n");
@@ -93,7 +93,7 @@ namespace VpnZapretTray
             Bullet("Happ при подключении может показать подтверждение — это его защита.");
             Bullet("При смене стратегии включённый запрет перезапускается.");
             Bullet("Если Happ уже открыт, приложение не прячет его.");
-            Bullet("Логи: %APPDATA%\\VpnZapretTray\\app.log");
+            Bullet("Логи: %APPDATA%\\ApexGate\\app.log");
             Bullet("Приложение не содержит zapret и Happ — установите их отдельно.\n");
 
             Section("Ссылки");

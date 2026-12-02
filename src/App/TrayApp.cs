@@ -39,6 +39,9 @@ namespace VpnZapretTray
             _zapret.EnsureStrategy();
             _settings.Save();
 
+            try { Autostart.Migrate(); }
+            catch (Exception ex) { Log.Warn("Автозапуск: " + ex.Message); }
+
             _icons = new IconFactory();
             _panel = new TrayPanel(this);
             _window = new MainForm(this);

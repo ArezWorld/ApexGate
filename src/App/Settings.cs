@@ -21,8 +21,33 @@ namespace VpnZapretTray
             {
                 string dir = Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                    "ApexGate");
+
+                string oldDir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
                     "VpnZapretTray");
+
                 try { Directory.CreateDirectory(dir); } catch { }
+
+                try
+                {
+                    if (Directory.Exists(oldDir))
+                    {
+                        string oldSettings = Path.Combine(oldDir, "settings.ini");
+                        string newSettings = Path.Combine(dir, "settings.ini");
+
+                        if (!File.Exists(newSettings) && File.Exists(oldSettings))
+                            File.Copy(oldSettings, newSettings, false);
+
+                        string oldLog = Path.Combine(oldDir, "app.log");
+                        string newLog = Path.Combine(dir, "app.log");
+
+                        if (!File.Exists(newLog) && File.Exists(oldLog))
+                            File.Copy(oldLog, newLog, false);
+                    }
+                }
+                catch { }
+
                 return dir;
             }
         }

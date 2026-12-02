@@ -1,4 +1,4 @@
-name: build
+﻿name: build
 
 on:
   push:
@@ -24,13 +24,13 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VpnZapretTray
-          path: VpnZapretTray-*.zip
+          name: ApexGate
+          path: ApexGate-*.zip
 
       - name: Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: VpnZapretTray-*.zip
+          files: ApexGate-*.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

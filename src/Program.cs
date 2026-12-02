@@ -88,7 +88,7 @@ namespace VpnZapretTray
             try { selfPid = Process.GetCurrentProcess().Id; }
             catch { return; }
 
-            string[] names = new string[] { "VpnZapretTray", "VpnZapretTray.old" };
+            string[] names = new string[] { "ApexGate", "ApexGate.old", "VpnZapretTray", "VpnZapretTray.old" };
 
             foreach (string name in names)
             {
@@ -133,10 +133,13 @@ namespace VpnZapretTray
                         try { name = p.ProcessName; }
                         catch { continue; }
 
-                        if (!name.StartsWith("VpnZapretTray", StringComparison.OrdinalIgnoreCase))
+                        if (!name.StartsWith("ApexGate", StringComparison.OrdinalIgnoreCase) &&
+                            !name.StartsWith("VpnZapretTray", StringComparison.OrdinalIgnoreCase))
                             continue;
 
-                        if (name.Equals("VpnZapretTray", StringComparison.OrdinalIgnoreCase) ||
+                        if (name.Equals("ApexGate", StringComparison.OrdinalIgnoreCase) ||
+                            name.Equals("ApexGate.old", StringComparison.OrdinalIgnoreCase) ||
+                            name.Equals("VpnZapretTray", StringComparison.OrdinalIgnoreCase) ||
                             name.Equals("VpnZapretTray.old", StringComparison.OrdinalIgnoreCase))
                             continue; // уже обработано выше
 
@@ -162,7 +165,12 @@ namespace VpnZapretTray
             {
                 string dir = Path.GetDirectoryName(Application.ExecutablePath);
 
-                foreach (string old in Directory.GetFiles(dir, "VpnZapretTray.old*.exe"))
+                foreach (string old in Directory.GetFiles(dir, "VpnZapretTray*.exe"))
+                {
+                    try { File.Delete(old); } catch { }
+                }
+
+                foreach (string old in Directory.GetFiles(dir, "ApexGate.old*.exe"))
                 {
                     try { File.Delete(old); } catch { }
                 }
