@@ -386,7 +386,7 @@ namespace VpnZapretTray
             _notify.Text = Shorten(tip, 63);
 
             _panel.SetState(_mode, _busy, _lastError);
-            _window.UpdateState(_mode, _busy, zapretStatus, happStatus, _lastError);
+            _window.UpdateState(_mode, _busy, zapretStatus, happStatus, _v2rayStatus, _lastError);
         }
 
         private bool _hiddenNotified;

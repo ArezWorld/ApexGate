@@ -42,11 +42,12 @@ namespace VpnZapretTray
         private bool _busy;
         private string _zapretStatus = "—";
         private string _happStatus = "—";
+        private string _v2rayStatus = "—";
         private string _error = "";
         private string _strategy = "";
-        private string _server = "";
         private string _zapretVersion = "";
         private string _happVersion = "";
+        private string _v2rayVersion = "";
 
         private DateTime _versionsAt = DateTime.MinValue;
         private DateTime _leaveSince = DateTime.MinValue;
@@ -222,15 +223,16 @@ namespace VpnZapretTray
             }
         }
 
-        public void UpdateState(Mode mode, bool busy, string zapretStatus, string happStatus, string error)
+        public void UpdateState(Mode mode, bool busy, string zapretStatus, string happStatus,
+            string v2rayStatus, string error)
         {
             _mode = mode;
             _busy = busy;
             _zapretStatus = zapretStatus ?? "—";
             _happStatus = happStatus ?? "—";
+            _v2rayStatus = v2rayStatus ?? "—";
             _error = error ?? "";
             _strategy = Path.GetFileNameWithoutExtension(_app.Settings.Strategy ?? "");
-            _server = HappManager.LastServerName();
 
             if ((DateTime.UtcNow - _versionsAt).TotalSeconds > 30)
                 UpdateVersions();
@@ -248,6 +250,7 @@ namespace VpnZapretTray
         {
             _zapretVersion = UpdateChecker.GetZapretInstalled(_app.Zapret.Dir);
             _happVersion = UpdateChecker.GetHappInstalled(_app.Happ.ResolvePath());
+            _v2rayVersion = UpdateChecker.GetV2rayNInstalled(_app.V2rayN.ResolvePath());
             _versionsAt = DateTime.UtcNow;
 
             _componentsSheet.UpdateVersions();
@@ -265,8 +268,8 @@ namespace VpnZapretTray
 
         private void RefreshStrip()
         {
-            _strip.SetState(_mode, _busy, _zapretStatus, _happStatus, _error,
-                _zapretVersion, _happVersion, _strategy, _server, _app.Ping.LastPing);
+            _strip.SetState(_mode, _busy, _zapretStatus, _happStatus, _v2rayStatus, _error,
+                _zapretVersion, _happVersion, _v2rayVersion, _strategy, _app.Ping.LastPing);
         }
 
         private void ShowDockWindow()
