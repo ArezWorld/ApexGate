@@ -7,9 +7,11 @@
   - `Settings`: `V2rayNPath`, `V2rayNExpectedIp`, `LastMode`; загрузка/сохранение.
   - `Detect.V2rayNExe()`, `UpdateChecker.GetV2rayNInstalled()`.
   - Проверка: `build.ps1` — успешно.
-- [ ] **Блок 2. V2rayNManager**
+- [x] **Блок 2. V2rayNManager**
   - Start/Stop/IsRunning/IsTunUp/WaitReady, TUN `xray_tun`, SOCKS 10808,
     single-instance, graceful close, ожидание очистки TUN, проверка IP.
+  - Проверка на живой системе: процесс найден, `xray_tun` Up, `10808` слушает,
+    `GetExitIp()` = `93.115.27.127`, версия `7.25.6`.
 - [ ] **Блок 3. TrayApp**
   - Взаимное исключение zapret/Happ/v2rayN, определение режима, автозапуск `LastMode`.
 - [ ] **Блок 4. Главная панель**
