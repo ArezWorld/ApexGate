@@ -27,7 +27,7 @@ namespace VpnZapretTray
         private readonly TrayApp _app;
 
         private readonly StripView _strip;
-        private readonly NavDock _dock;
+        private readonly DockMenu _dock;
         private readonly Sheet _sheet;
         private readonly SettingsSheet _settingsSheet;
         private readonly ComponentsSheet _componentsSheet;
@@ -110,7 +110,7 @@ namespace VpnZapretTray
             _logsSheet = new LogsSheet();
             _helpSheet = new HelpSheet();
 
-            _dock = new NavDock();
+            _dock = new DockMenu();
             _dock.OpenSheet += delegate(SheetKind kind) { DockOpenSheet(kind); };
 
             _sheet = new Sheet();

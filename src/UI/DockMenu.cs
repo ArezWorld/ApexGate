@@ -10,7 +10,7 @@ namespace VpnZapretTray
     /// Ряд круглых кнопок разделов. Это отдельное слоистое окно с попиксельной
     /// прозрачностью: под кнопками нет подложки, а края кружков остаются гладкими.
     /// </summary>
-    public class NavDock : Form
+    public class DockMenu : Form
     {
         private const int W = 206;
         private const int H = 54;
@@ -52,7 +52,7 @@ namespace VpnZapretTray
 
         public event Action<SheetKind> OpenSheet;
 
-        public NavDock()
+        public DockMenu()
         {
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.Manual;

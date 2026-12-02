@@ -1,13 +1,12 @@
 ﻿using System;
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.Reflection;
 using System.Windows.Forms;
 
 namespace VpnZapretTray
 {
     /// <summary>
-    /// Вся главная панель: название, три режима, управление окном, показатели.
+    /// Вся главная панель: название, четыре режима, управление окном, показатели.
     /// Убрана лишняя кнопка меню — панель навигации выезжает автоматически при наведении на окно.
     /// </summary>
     public class StripView : Control
@@ -55,7 +54,7 @@ namespace VpnZapretTray
         private Color _auroraAccent = Theme.AccentOff;
         private int _hover = -1;
         private readonly float[] _hoverAnim = new float[6];
-        private readonly float[] _selectAnim = new float[4];
+        private readonly ModeButton[] _buttons;
 
         public event EventHandler ValueChanged;
         public event EventHandler MinimizeClicked;
@@ -71,7 +70,15 @@ namespace VpnZapretTray
             Size = new Size(Ui.S(W), Ui.S(H));
             Version version = Assembly.GetExecutingAssembly().GetName().Version;
             _version = version.Major + "." + version.Minor + "." + version.Build;
-            _selectAnim[3] = 1f;
+
+            _buttons = new ModeButton[]
+            {
+                new ModeButton(Mode.Zapret),
+                new ModeButton(Mode.Vpn),
+                new ModeButton(Mode.V2rayN),
+                new ModeButton(Mode.Off)
+            };
+            _buttons[3].Select = 1f;
         }
 
         public Mode Value
@@ -110,6 +117,8 @@ namespace VpnZapretTray
 
             for (int i = 0; i < _hoverAnim.Length; i++)
             {
+                if (i < _buttons.Length) continue;
+
                 float target = _hover == i ? 1f : 0f;
                 _hoverAnim[i] += (target - _hoverAnim[i]) * 0.30f;
                 if (Math.Abs(target - _hoverAnim[i]) < 0.01f) _hoverAnim[i] = target;
@@ -125,12 +134,8 @@ namespace VpnZapretTray
                 }
             }
 
-            for (int i = 0; i < _selectAnim.Length; i++)
-            {
-                float target = activeIdx == i ? 1f : 0f;
-                _selectAnim[i] += (target - _selectAnim[i]) * 0.25f;
-                if (Math.Abs(target - _selectAnim[i]) < 0.01f) _selectAnim[i] = target;
-            }
+            for (int i = 0; i < _buttons.Length; i++)
+                _buttons[i].Step(_hover == i ? 1f : 0f, activeIdx == i ? 1f : 0f);
 
             Invalidate();
         }
@@ -144,22 +149,6 @@ namespace VpnZapretTray
         {
             // index 4 = Свернуть, index 5 = Скрыть в трей
             return new RectangleF(712f + (index - 4) * 40f, 32f, 32f, 32f);
-        }
-
-        private static string ModeLabel(Mode mode)
-        {
-            if (mode == Mode.Zapret) return "Запрет";
-            if (mode == Mode.Vpn) return "Happ";
-            if (mode == Mode.V2rayN) return "v2rayN";
-            return "Выкл";
-        }
-
-        private static string ModeCaption(Mode mode)
-        {
-            if (mode == Mode.Zapret) return "обход";
-            if (mode == Mode.Vpn) return "Happ";
-            if (mode == Mode.V2rayN) return "xray";
-            return "выкл";
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -224,122 +213,20 @@ namespace VpnZapretTray
 
         private void DrawModes(Graphics g)
         {
-            for (int i = 0; i < Modes.Length; i++)
-                DrawMode(g, i, Modes[i]);
-        }
-
-        private void DrawMode(Graphics g, int index, Mode mode)
-        {
-            RectangleF baseRect = ModeRect(index);
-            bool active = _value == mode;
-            bool hover = _hover == index;
-            float ht = _hoverAnim[index];
-            float st = _selectAnim[index];
-            Color accent = ModeInfo.Accent(mode);
-            bool working = mode == Mode.Zapret ? _zapretOn :
-                (mode == Mode.Vpn ? _happOn :
-                (mode == Mode.V2rayN ? _v2rayOn : false));
-
-            // Лёгкий микро-подъём карточки на 1.2 px при наведении или активации
-            float lift = Math.Max(ht * 1.0f, st * 0.6f);
-            RectangleF rect = new RectangleF(baseRect.X, baseRect.Y - lift, baseRect.Width, baseRect.Height);
-
-            if (active && mode != Mode.Off)
+            for (int i = 0; i < _buttons.Length; i++)
             {
-                float pulse = (float)((Math.Sin(_phase * 3.0) + 1.0) / 2.0);
-
-                using (LinearGradientBrush fill = new LinearGradientBrush(
-                    new PointF(0, rect.Top), new PointF(0, rect.Bottom),
-                    Theme.Alpha(accent, 30 + (int)(ht * 8f)), Theme.Alpha(accent, 10)))
-                {
-                    Theme.FillRound(g, fill, rect, Theme.RadiusCard);
-                }
-
-                using (Pen border = new Pen(Theme.Alpha(accent, 140 + (int)(pulse * 50f)), 1.5f))
-                    Theme.DrawRound(g, border, rect, Theme.RadiusCard);
-
-                Theme.Glow(g, rect.X + rect.Width / 2f, rect.Y + rect.Height / 2f,
-                    rect.Width * 0.38f, accent, 24 + (int)(pulse * 16f));
-
-                DrawSheen(g, rect, accent);
-            }
-            else if (active)
-            {
-                using (LinearGradientBrush fill = new LinearGradientBrush(
-                    new PointF(0, rect.Top), new PointF(0, rect.Bottom),
-                    Theme.Alpha(accent, 36 + (int)(ht * 10f)), Theme.Alpha(accent, 12)))
-                {
-                    Theme.FillRound(g, fill, rect, Theme.RadiusCard);
-                }
-
-                using (Pen border = new Pen(Theme.Alpha(accent, 110), 1.2f))
-                    Theme.DrawRound(g, border, rect, Theme.RadiusCard);
-            }
-            else
-            {
-                Color cardFill = Theme.Blend(Theme.Card, Theme.CardHover, ht);
-                using (SolidBrush fill = new SolidBrush(cardFill))
-                    Theme.FillRound(g, fill, rect, Theme.RadiusCard);
-
-                Color cardBorder = Theme.Blend(Theme.BorderSoft, Theme.Alpha(accent, 95), ht);
-                using (Pen border = new Pen(cardBorder, 1f))
-                    Theme.DrawRound(g, border, rect, Theme.RadiusCard);
-            }
-
-            Color iconColor;
-            if (_busy) iconColor = Theme.Dim;
-            else if (active) iconColor = accent;
-            else if (mode == Mode.Off) iconColor = Theme.Blend(Theme.Muted, Theme.Text, ht);
-            else iconColor = Theme.Blend(Theme.Alpha(accent, 215), Theme.Text, ht);
-
-            Icons.Draw(g, Icons.ForMode(mode),
-                new RectangleF(rect.X + 14f, rect.Y + 21f, 22f, 22f), iconColor, 1.45f);
-
-            Theme.DrawText(g, ModeLabel(mode), _modeFont, _busy ? Theme.Dim : Theme.Text,
-                new RectangleF(rect.X + 44f, rect.Y + 8f, 64f, 20f),
-                StringAlignment.Near, StringAlignment.Center);
-
-            Theme.DrawText(g, ModeCaption(mode), _captionFont,
-                active ? Theme.Alpha(accent, 220) : Theme.Muted,
-                new RectangleF(rect.X + 44f, rect.Y + 29f, 64f, 16f),
-                StringAlignment.Near, StringAlignment.Center);
-
-            float dotX = rect.X + rect.Width - 10f;
-            float dotY = rect.Y + rect.Height - 10f;
-
-            if (working)
-            {
-                Theme.Glow(g, dotX, dotY, 6f, Theme.Good, 60);
-                using (SolidBrush dot = new SolidBrush(Theme.Good))
-                    g.FillEllipse(dot, dotX - 2.5f, dotY - 2.5f, 5f, 5f);
-            }
-            else
-            {
-                using (SolidBrush dot = new SolidBrush(active ? Theme.Alpha(accent, 150) : Theme.Border))
-                    g.FillEllipse(dot, dotX - 2.1f, dotY - 2.1f, 4.2f, 4.2f);
+                ModeButton button = _buttons[i];
+                button.Draw(g, ModeRect(i), _modeFont, _captionFont,
+                    _value == button.Mode, IsWorking(button.Mode), _busy, _phase);
             }
         }
 
-        private void DrawSheen(Graphics g, RectangleF rect, Color accent)
+        private bool IsWorking(Mode mode)
         {
-            using (GraphicsPath clip = Theme.Round(rect, Theme.RadiusCard))
-                g.SetClip(clip);
-
-            float sweep = (float)((_phase * 38f) % (rect.Width + 90f)) - 40f;
-            RectangleF band = new RectangleF(rect.X + sweep, rect.Y - 20f, 32f, rect.Height + 40f);
-
-            using (LinearGradientBrush brush = new LinearGradientBrush(
-                new PointF(band.Left, band.Top), new PointF(band.Right, band.Bottom),
-                Theme.Alpha(Color.White, 0), Theme.Alpha(Color.White, 28)))
-            {
-                ColorBlend blend = new ColorBlend(3);
-                blend.Colors = new Color[] { Theme.Alpha(Color.White, 0), Theme.Alpha(accent, 34), Theme.Alpha(Color.White, 0) };
-                blend.Positions = new float[] { 0f, 0.5f, 1f };
-                brush.InterpolationColors = blend;
-                g.FillRectangle(brush, band);
-            }
-
-            g.ResetClip();
+            if (mode == Mode.Zapret) return _zapretOn;
+            if (mode == Mode.Vpn) return _happOn;
+            if (mode == Mode.V2rayN) return _v2rayOn;
+            return false;
         }
 
         private void DrawButtons(Graphics g)
@@ -378,9 +265,6 @@ namespace VpnZapretTray
 
         private void DrawFooter(Graphics g, float width, float height)
         {
-            using (Pen line = new Pen(Theme.Divider, 1f))
-                g.DrawLine(line, 20f, 94.5f, width - 20f, 94.5f);
-
             string left = "Запрет " + (_zapretVersion.Length > 0 ? "v" + _zapretVersion : "—");
             if (_value == Mode.Zapret && _strategy.Length > 0) left += " · " + _strategy;
 
@@ -393,40 +277,10 @@ namespace VpnZapretTray
             Color leftColor = _error.Length > 0 ? Theme.Danger : Theme.Soft;
             if (_error.Length > 0) left = _error;
 
-            float pulse = (float)((Math.Sin(_phase * 2.2) + 1.0) / 2.0);
-
-            SizeF midSize = g.MeasureString(mid, _footerFont);
-            SizeF rightSize = g.MeasureString(right, _footerFont);
-
-            float rightEdge = width - 20f;
-            float rightDot = rightEdge - rightSize.Width - 9f;
-            float midDot = rightDot - midSize.Width - 33f;
-
-            float leftWidth = Math.Max(72f, midDot - 42f);
-            float midWidth = Math.Max(52f, rightDot - midDot - 16f);
-            float rightWidth = Math.Max(52f, rightEdge - rightDot - 7f);
-
-            DrawFooterDot(g, 22f, 106f, _zapretOn, pulse);
-            Theme.DrawText(g, left, _footerFont, leftColor,
-                new RectangleF(32f, 100f, leftWidth, 16f), StringAlignment.Near, StringAlignment.Center);
-
-            DrawFooterDot(g, midDot, 106f, _v2rayOn, pulse);
-            Theme.DrawText(g, mid, _footerFont,
-                _value == Mode.V2rayN ? Theme.Soft : Theme.Muted,
-                new RectangleF(midDot + 7f, 100f, midWidth, 16f), StringAlignment.Near, StringAlignment.Center);
-
-            DrawFooterDot(g, rightDot, 106f, _happOn, pulse);
-            Theme.DrawText(g, right, _footerFont, Theme.Soft,
-                new RectangleF(rightDot + 7f, 100f, rightWidth, 16f),
-                StringAlignment.Near, StringAlignment.Center);
-        }
-
-        private static void DrawFooterDot(Graphics g, float x, float y, bool working, float pulse)
-        {
-            if (working) Theme.Glow(g, x, y, 6f, Theme.Good, 45 + (int)(pulse * 30f));
-
-            using (SolidBrush dot = new SolidBrush(working ? Theme.Good : Theme.Border))
-                g.FillEllipse(dot, x - 2.2f, y - 2.2f, 4.4f, 4.4f);
+            StatusRow.Draw(g, width, height, _footerFont,
+                left, leftColor,
+                mid, _value == Mode.V2rayN ? Theme.Soft : Theme.Muted,
+                right, _zapretOn, _v2rayOn, _happOn, _phase);
         }
 
         private int IndexAt(Point point)
