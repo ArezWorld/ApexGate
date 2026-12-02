@@ -17,6 +17,7 @@ namespace VpnZapretTray
         private readonly Font _rowFont = Theme.FontPx(14f, false);
         private readonly Font _rowBold = Theme.FontPx(14f, true);
         private readonly Font _pingFont = Theme.FontPx(11f, false);
+        private readonly ToolTip _tip = new ToolTip();
 
         private Mode _mode = Mode.Off;
         private bool _busy;
@@ -104,6 +105,7 @@ namespace VpnZapretTray
             _busy = busy;
             _hint = hint ?? "";
             _serverName = HappManager.LastServerName();
+            _tip.SetToolTip(this, HeaderText());
             Invalidate();
         }
 
@@ -138,11 +140,11 @@ namespace VpnZapretTray
             if (_mode == Mode.Zapret)
             {
                 string strategy = Path.GetFileNameWithoutExtension(_app.Settings.Strategy ?? "");
-                return strategy.Length > 0 ? "Запрет: " + strategy : "Запрет включён";
+                return strategy.Length > 0 ? strategy : "Запрет включён";
             }
 
             if (_mode == Mode.Vpn)
-                return _serverName.Length > 0 ? "VPN: " + _serverName : "VPN включён";
+                return _serverName.Length > 0 ? _serverName : "VPN включён";
 
             return "Выключено";
         }
@@ -386,6 +388,7 @@ namespace VpnZapretTray
                 _rowFont.Dispose();
                 _rowBold.Dispose();
                 _pingFont.Dispose();
+                _tip.Dispose();
                 if (_strategyMenu != null) _strategyMenu.Dispose();
             }
             base.Dispose(disposing);

@@ -25,6 +25,7 @@ namespace VpnZapretTray
         private FlatButton _opacity90;
         private ContextMenuStrip _strategyMenu;
         private DateTime _strategyMenuClosedAt = DateTime.MinValue;
+        private readonly ToolTip _tip = new ToolTip();
 
         private bool _loading;
 
@@ -107,7 +108,7 @@ namespace VpnZapretTray
             _note = AddLabel("Шрифт и прозрачность — сразу.",
                 0, 202, 388, 16, 8.5f, false, Theme.Muted);
 
-            FlatButton hide = AddButton("В трей", 160, 212, 72, 24, ButtonStyle.Ghost);
+            FlatButton hide = AddButton("В трей", 150, 222, 80, 24, ButtonStyle.Ghost);
             hide.Click += delegate
             {
                 Form form = FindForm();
@@ -115,7 +116,7 @@ namespace VpnZapretTray
                 _app.NotifyHiddenToTray();
             };
 
-            FlatButton exit = AddButton("Выход", 238, 212, 150, 24, ButtonStyle.Ghost);
+            FlatButton exit = AddButton("Выход", 236, 222, 152, 24, ButtonStyle.Ghost);
             exit.ForeColor = Theme.Danger;
             exit.Click += delegate
             {
@@ -152,6 +153,7 @@ namespace VpnZapretTray
         {
             string current = Path.GetFileNameWithoutExtension(_app.Settings.Strategy ?? "");
             _strategy.Text = current.Length > 0 ? current : "Стратегия не выбрана";
+            _tip.SetToolTip(_strategy, _strategy.Text);
             UpdateHint();
         }
 
@@ -304,10 +306,14 @@ namespace VpnZapretTray
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing && _strategyMenu != null)
+            if (disposing)
             {
-                _strategyMenu.Dispose();
-                _strategyMenu = null;
+                _tip.Dispose();
+                if (_strategyMenu != null)
+                {
+                    _strategyMenu.Dispose();
+                    _strategyMenu = null;
+                }
             }
 
             base.Dispose(disposing);

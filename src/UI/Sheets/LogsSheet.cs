@@ -11,15 +11,16 @@ namespace VpnZapretTray
     {
         private readonly RichTextBox _text;
         private readonly Label _path;
+        private readonly ToolTip _tip = new ToolTip();
 
         public LogsSheet()
         {
-            _path = AddLabel("", 0, 0, 388, 14, 8.5f, false, Theme.Muted);
+            _path = AddLabel("", 0, 0, 388, 18, 8.5f, false, Theme.Muted);
             _path.Font = new Font("Consolas", 9f * Ui.TextScale);
 
             _text = new RichTextBox();
-            _text.Location = new Point(Ui.S(0), Ui.S(18));
-            _text.Size = new Size(Ui.S(380), Ui.S(158));
+            _text.Location = new Point(Ui.S(0), Ui.S(20));
+            _text.Size = new Size(Ui.S(380), Ui.S(186));
             _text.BorderStyle = BorderStyle.None;
             _text.BackColor = Theme.Bg;
             _text.ForeColor = Theme.Text;
@@ -32,18 +33,18 @@ namespace VpnZapretTray
             Controls.Add(_text);
 
             TextScroll scroll = new TextScroll(_text);
-            scroll.Location = new Point(Ui.S(382), Ui.S(18));
-            scroll.Size = new Size(Ui.S(6), Ui.S(158));
+            scroll.Location = new Point(Ui.S(382), Ui.S(20));
+            scroll.Size = new Size(Ui.S(6), Ui.S(186));
             Controls.Add(scroll);
 
-            FlatButton refresh = AddButton("Обновить", 0, 184, 112, 28, ButtonStyle.Normal);
+            FlatButton refresh = AddButton("Обновить", 0, 212, 112, 28, ButtonStyle.Normal);
             refresh.Icon = IconKind.Refresh;
             refresh.Click += delegate { LoadLog(); };
 
-            FlatButton open = AddButton("Открыть файл", 120, 184, 120, 28, ButtonStyle.Normal);
+            FlatButton open = AddButton("Открыть файл", 120, 212, 120, 28, ButtonStyle.Normal);
             open.Click += delegate { OpenTarget(false); };
 
-            FlatButton folder = AddButton("Папка", 248, 184, 90, 28, ButtonStyle.Normal);
+            FlatButton folder = AddButton("Папка", 248, 212, 90, 28, ButtonStyle.Normal);
             folder.Click += delegate { OpenTarget(true); };
         }
 
@@ -51,6 +52,7 @@ namespace VpnZapretTray
         {
             string path = Log.LogFile ?? "";
             _path.Text = path;
+            _tip.SetToolTip(_path, path);
             LoadLog();
         }
 
@@ -110,6 +112,12 @@ namespace VpnZapretTray
             {
                 Log.Warn("Открытие лога: " + ex.Message);
             }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) _tip.Dispose();
+            base.Dispose(disposing);
         }
     }
 }

@@ -392,13 +392,14 @@ namespace VpnZapretTray
 
             float pulse = (float)((Math.Sin(_phase * 2.2) + 1.0) / 2.0);
 
-            DrawFooterDot(g, 21f, 86f, _zapretOn, pulse);
-            Theme.DrawText(g, left, _footerFont, leftColor,
-                new RectangleF(31f, 78f, 340f, 16f), StringAlignment.Near, StringAlignment.Center);
-
             SizeF size = g.MeasureString(right, _footerFont);
             float rightEdge = width - 18f;
             float dotX = rightEdge - size.Width - 9f;
+            float leftWidth = Math.Max(160f, dotX - 41f);
+
+            DrawFooterDot(g, 21f, 86f, _zapretOn, pulse);
+            Theme.DrawText(g, left, _footerFont, leftColor,
+                new RectangleF(31f, 78f, leftWidth, 16f), StringAlignment.Near, StringAlignment.Center);
 
             DrawFooterDot(g, dotX, 86f, _happOn, pulse);
             Theme.DrawText(g, right, _footerFont, Theme.Soft,

@@ -24,6 +24,7 @@ namespace VpnZapretTray
 
         private FlatButton _btnZapretCheck;
         private FlatButton _btnHappCheck;
+        private readonly ToolTip _tip = new ToolTip();
 
         public ComponentsSheet(TrayApp app, MainForm main)
         {
@@ -35,16 +36,16 @@ namespace VpnZapretTray
 
             _zapretVersion = AddLabel("—", 92, 1, 110, 18, 9.5f, false, Theme.Muted);
 
-            FlatButton zapretBrowse = AddButton("Папка…", 206, 0, 86, 24, ButtonStyle.Normal);
+            FlatButton zapretBrowse = AddButton("Папка", 204, 0, 84, 24, ButtonStyle.Normal);
             zapretBrowse.CenterText = true;
             zapretBrowse.Click += delegate { BrowseZapret(); };
 
-            _btnZapretCheck = AddButton("Проверить", 298, 0, 90, 24, ButtonStyle.Normal);
+            _btnZapretCheck = AddButton("Проверить", 292, 0, 96, 24, ButtonStyle.Normal);
             _btnZapretCheck.CenterText = true;
             _btnZapretCheck.Click += delegate { CheckZapret(); };
 
-            _zapretPath = AddLabel("", 0, 26, 388, 16, 9.5f, false, Theme.Muted);
-            _zapretStatus = AddLabel("", 0, 42, 388, 15, 9.5f, false, Theme.Muted);
+            _zapretPath = AddLabel("", 0, 22, 388, 18, 9.5f, false, Theme.Muted);
+            _zapretStatus = AddLabel("", 0, 40, 388, 16, 9.5f, false, Theme.Muted);
 
             AddSeparator(60);
 
@@ -53,16 +54,16 @@ namespace VpnZapretTray
 
             _happVersion = AddLabel("—", 92, 67, 110, 18, 9.5f, false, Theme.Muted);
 
-            FlatButton happBrowse = AddButton("Файл…", 206, 66, 86, 24, ButtonStyle.Normal);
+            FlatButton happBrowse = AddButton("Файл", 204, 66, 84, 24, ButtonStyle.Normal);
             happBrowse.CenterText = true;
             happBrowse.Click += delegate { BrowseHapp(); };
 
-            _btnHappCheck = AddButton("Проверить", 298, 66, 90, 24, ButtonStyle.Normal);
+            _btnHappCheck = AddButton("Проверить", 292, 66, 96, 24, ButtonStyle.Normal);
             _btnHappCheck.CenterText = true;
             _btnHappCheck.Click += delegate { CheckHapp(); };
 
-            _happPath = AddLabel("", 0, 92, 388, 16, 9.5f, false, Theme.Muted);
-            _happStatus = AddLabel("", 0, 108, 388, 15, 9.5f, false, Theme.Muted);
+            _happPath = AddLabel("", 0, 88, 388, 18, 9.5f, false, Theme.Muted);
+            _happStatus = AddLabel("", 0, 106, 388, 16, 9.5f, false, Theme.Muted);
 
             AddSeparator(126);
 
@@ -82,12 +83,11 @@ namespace VpnZapretTray
             zapretLink.Click += delegate { OpenUrl(ZapretUrl); };
             happLink.Click += delegate { OpenUrl(HappUrl); };
 
-            ToolTip tip = new ToolTip();
-            tip.SetToolTip(service, "Открыть менеджер service.bat");
-            tip.SetToolTip(zapretLink, "Релизы zapret-discord-youtube");
-            tip.SetToolTip(happLink, "Релизы Happ");
+            _tip.SetToolTip(service, "Открыть менеджер service.bat");
+            _tip.SetToolTip(zapretLink, "Релизы zapret-discord-youtube");
+            _tip.SetToolTip(happLink, "Релизы Happ");
 
-            AddLabel("Изменения сохраняются сразу.", 0, 176, 388, 15, 9.5f, false, Theme.Muted);
+            AddLabel("Изменения сохраняются сразу.", 0, 176, 388, 18, 9.5f, false, Theme.Muted);
         }
 
         public override void RefreshData()
@@ -99,6 +99,9 @@ namespace VpnZapretTray
             _happPath.Text = string.IsNullOrEmpty(_app.Settings.HappPath)
                 ? "Путь не задан"
                 : _app.Settings.HappPath;
+
+            _tip.SetToolTip(_zapretPath, _zapretPath.Text);
+            _tip.SetToolTip(_happPath, _happPath.Text);
 
             UpdateVersions();
         }
@@ -368,6 +371,12 @@ namespace VpnZapretTray
             {
                 Log.Warn("Не удалось открыть ссылку " + url + ": " + ex.Message);
             }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) _tip.Dispose();
+            base.Dispose(disposing);
         }
     }
 }
