@@ -411,7 +411,14 @@ namespace VpnZapretTray
                 ClientSize = new Size(ClientSize.Width, target);
 
             UpdateSlidingPositions();
-            ApplyRegion();
+            ApplyRegion(true);
+
+            // При открытии раздела окно меняет высоту без анимации; без этого
+            // карточка остаётся непрорисованной до первого наведения мыши.
+            Refresh();
+
+            if (_sheet != null && _sheet.Visible)
+                _sheet.Refresh();
         }
 
         private void ResizeTo(int logicalHeight)
@@ -593,6 +600,11 @@ namespace VpnZapretTray
 
         private void ApplyRegion()
         {
+            ApplyRegion(false);
+        }
+
+        private void ApplyRegion(bool redraw)
+        {
             if (!IsHandleCreated) return;
 
             int radius = Ui.S(16);
@@ -613,7 +625,7 @@ namespace VpnZapretTray
                 Native.DeleteObject(card);
             }
 
-            if (Native.SetWindowRgn(Handle, region, false) == 0)
+            if (Native.SetWindowRgn(Handle, region, redraw) == 0)
                 Native.DeleteObject(region);
         }
 

@@ -1,6 +1,9 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Threading;
 using Microsoft.Win32;
 
@@ -77,18 +80,26 @@ namespace VpnZapretTray
         }
 
         /// <summary>
-        /// VPN считается включённым, когда работает ядро Happ (xray/sing-box),
-        /// а не просто существует сетевой адаптер.
+        /// VPN считается включённым, когда работает ядро Happ (xray/sing-box/tun2proxy),
+        /// слушается локальный SOCKS-порт или поднят TUN-адаптер с рабочим IP.
         /// </summary>
         public bool IsTunnelUp()
         {
-            return HasCoreProcess();
+            if (HasCoreProcess()) return true;
+            if (IsSocksListening()) return true;
+            if (HasTunnelAdapter()) return true;
+            return false;
         }
 
         private bool HasCoreProcess()
         {
             string dir = HappDir;
-            string[] names = new string[] { "xray", "sing-box", "sing-box-tun" };
+            string[] names = new string[]
+            {
+                "xray", "sing-box", "sing-box-tun",
+                "tun2proxy", "xray-tun", "xraytun",
+                "happ-tun", "happtun", "tun2socks"
+            };
 
             foreach (string name in names)
             {
@@ -110,6 +121,67 @@ namespace VpnZapretTray
                 }
                 catch { }
             }
+
+            return false;
+        }
+
+        private bool IsSocksListening()
+        {
+            try
+            {
+                IPGlobalProperties ip = IPGlobalProperties.GetIPGlobalProperties();
+
+                foreach (IPEndPoint c in ip.GetActiveTcpListeners())
+                {
+                    if (c.Port == 10808)
+                        return true;
+                }
+            }
+            catch { }
+
+            return false;
+        }
+
+        private bool HasTunnelAdapter()
+        {
+            try
+            {
+                foreach (NetworkInterface ni in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (ni.OperationalStatus != OperationalStatus.Up) continue;
+
+                    string desc = ni.Description ?? "";
+                    string name = ni.Name ?? "";
+
+                    bool tunnel =
+                        desc.IndexOf("Wintun", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        desc.IndexOf("TAP-Windows", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        desc.IndexOf("Happ", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        name.IndexOf("happ-tun", StringComparison.OrdinalIgnoreCase) >= 0;
+
+                    if (!tunnel) continue;
+
+                    foreach (UnicastIPAddressInformation ua in ni.GetIPProperties().UnicastAddresses)
+                    {
+                        IPAddress a = ua.Address;
+                        if (a == null || IPAddress.IsLoopback(a)) continue;
+
+                        if (a.AddressFamily == AddressFamily.InterNetwork)
+                        {
+                            byte[] b = a.GetAddressBytes();
+                            if (b.Length >= 2 && b[0] == 169 && b[1] == 254) continue;
+                            return true;
+                        }
+
+                        if (a.AddressFamily == AddressFamily.InterNetworkV6)
+                        {
+                            if (a.IsIPv6LinkLocal || a.IsIPv6SiteLocal) continue;
+                            return true;
+                        }
+                    }
+                }
+            }
+            catch { }
 
             return false;
         }
@@ -319,7 +391,12 @@ namespace VpnZapretTray
         private void KillOrphanCores()
         {
             string dir = HappDir;
-            string[] names = new string[] { "xray", "sing-box", "sing-box-tun" };
+            string[] names = new string[]
+            {
+                "xray", "sing-box", "sing-box-tun",
+                "tun2proxy", "xray-tun", "xraytun",
+                "happ-tun", "happtun", "tun2socks"
+            };
 
             foreach (string name in names)
             {
