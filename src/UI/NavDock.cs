@@ -159,7 +159,8 @@ namespace VpnZapretTray
             int y = _hiddenLocation.Y +
                     (int)Math.Round((_shownLocation.Y - _hiddenLocation.Y) * t);
 
-            Location = new Point(x, y);
+            Point next = new Point(x, y);
+            if (Location != next) Location = next;
         }
 
         /// <summary>

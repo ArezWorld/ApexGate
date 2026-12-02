@@ -352,18 +352,17 @@ namespace VpnZapretTray
             _dockOpen = true;
             _dock.SetActive(kind);
 
-            ShowDockWindow();
+            if (_dock == null || !_dock.IsDockVisible)
+                ShowDockWindow();
+
             _sheet.ShowContent(kind, title, content);
             content.RefreshData();
 
-            ResizeTo(PanelHeight);
+            SetWindowHeight(PanelHeight);
         }
 
         private void DockOpenSheet(SheetKind kind)
         {
-            Activate();
-            BringToFront();
-
             if (_sheet.IsOpen && _sheet.Kind == kind)
             {
                 CloseSheet();
@@ -377,18 +376,42 @@ namespace VpnZapretTray
         {
             if (!_sheet.IsOpen) return;
 
+            _sheet.HideContent();
             _dock.SetActive(SheetKind.None);
-            _targetHeight = Ui.S(BaseHeight);
-            _resize.Start();
+            SetWindowHeight(BaseHeight);
         }
 
         private void CloseAll()
         {
-            _targetHeight = Ui.S(BaseHeight);
-            _resize.Start();
+            if (_sheet.IsOpen) _sheet.HideContent();
 
             _dockOpen = false;
             if (_dock != null) _dock.HideDock();
+
+            SetWindowHeight(BaseHeight);
+        }
+
+        /// <summary>
+        /// Мгновенно меняет высоту окна без покадровой анимации — она давала мерцание.
+        /// </summary>
+        private void SetWindowHeight(int logicalHeight)
+        {
+            _resize.Stop();
+
+            int target = Ui.S(logicalHeight);
+            Screen screen = Screen.FromControl(this);
+            Rectangle area = screen.WorkingArea;
+
+            if (Top + target > area.Bottom - Ui.S(8))
+                Top = Math.Max(area.Top + Ui.S(8), area.Bottom - target - Ui.S(8));
+
+            _targetHeight = target;
+
+            if (ClientSize.Height != target)
+                ClientSize = new Size(ClientSize.Width, target);
+
+            UpdateSlidingPositions();
+            ApplyRegion();
         }
 
         private void ResizeTo(int logicalHeight)
@@ -471,9 +494,6 @@ namespace VpnZapretTray
 
         private void ResetToPanel()
         {
-            _resize.Stop();
-            _targetHeight = Ui.S(BaseHeight);
-
             if (_sheet != null) _sheet.HideContent();
             if (_dock != null)
             {
@@ -482,12 +502,7 @@ namespace VpnZapretTray
             }
 
             _dockOpen = false;
-
-            int height = Ui.S(BaseHeight);
-            if (ClientSize.Height != height)
-                ClientSize = new Size(ClientSize.Width, height);
-
-            UpdateSlidingPositions();
+            SetWindowHeight(BaseHeight);
         }
 
         public void CloseForExit()
