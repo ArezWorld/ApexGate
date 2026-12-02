@@ -62,12 +62,15 @@ namespace VpnZapretTray
     /// </summary>
     public static class Theme
     {
-        public static Color Bg = Color.FromArgb(12, 15, 23);
-        public static Color Card = Color.FromArgb(19, 24, 36);
-        public static Color BgSoft = Color.FromArgb(19, 24, 36);
-        public static Color CardHover = Color.FromArgb(29, 36, 52);
-        public static Color Border = Color.FromArgb(38, 47, 66);
-        public static Color BorderSoft = Color.FromArgb(30, 38, 55);
+        public static Color Bg = Color.FromArgb(18, 21, 28);
+        public static Color Card = Color.FromArgb(26, 30, 39);
+        public static Color BgSoft = Color.FromArgb(26, 30, 39);
+        public static Color CardHover = Color.FromArgb(36, 41, 54);
+        public static Color Border = Color.FromArgb(48, 55, 70);
+        public static Color BorderSoft = Color.FromArgb(35, 41, 54);
+        public static Color GlassBorder = Color.FromArgb(36, 255, 255, 255);
+        public static Color GlassHighlight = Color.FromArgb(40, 255, 255, 255);
+        public static Color Divider = Color.FromArgb(22, 255, 255, 255);
         public static Color Text = Color.FromArgb(232, 238, 248);
         public static Color Muted = Color.FromArgb(139, 148, 169);
         public static Color Soft = Color.FromArgb(178, 187, 206);
@@ -75,12 +78,16 @@ namespace VpnZapretTray
         public static Color AccentZapret = Color.FromArgb(77, 163, 255);
         public static Color AccentVpn = Color.FromArgb(155, 124, 255);
         public static Color AccentV2ray = Color.FromArgb(255, 178, 92);
-        public static Color AccentOff = Color.FromArgb(120, 130, 150);
+        public static Color AccentOff = Color.FromArgb(160, 168, 184);
         public static Color BrandTeal = Color.FromArgb(47, 211, 192);
         public static Color BrandViolet = Color.FromArgb(155, 124, 255);
-        public static Color Danger = Color.FromArgb(255, 107, 107);
+        public static Color Danger = Color.FromArgb(239, 68, 68);
         public static Color Warn = Color.FromArgb(255, 190, 92);
-        public static Color Good = Color.FromArgb(61, 220, 145);
+        public static Color Good = Color.FromArgb(34, 197, 94);
+
+        public const float RadiusWindow = 8f;
+        public const float RadiusCard = 6f;
+        public const float RadiusSmall = 4f;
 
         public static Font FontPx(float px, bool bold)
         {

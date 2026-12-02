@@ -12,9 +12,9 @@ namespace VpnZapretTray
     /// </summary>
     public class NavDock : Form
     {
-        private const int W = 190;
-        private const int H = 50;
-        private const int Btn = 34;
+        private const int W = 206;
+        private const int H = 54;
+        private const int Btn = 38;
         private const int Gap = 10;
         private const int Pad = 12;
         private const int TopPad = 8;
@@ -446,11 +446,7 @@ namespace VpnZapretTray
         {
             Tab t = _tabs[index];
             RectangleF r = ButtonRect(index);
-
-            float lift = Math.Max(t.Hover, t.Active);
-            float inset = 1.2f - 0.4f * lift;
-            RectangleF circle = new RectangleF(
-                r.X + inset, r.Y + inset, r.Width - inset * 2f, r.Height - inset * 2f);
+            r.Y -= t.Hover * 1f + t.Active * 0.5f;
 
             Color baseFill = Theme.Blend(Theme.Card, Theme.CardHover, t.Hover);
             Color baseBorder = Theme.Blend(Theme.BorderSoft, Theme.Border, t.Hover);
@@ -459,31 +455,31 @@ namespace VpnZapretTray
             if (t.Active > 0.05f)
             {
                 Theme.Glow(g, r.X + r.Width / 2f, r.Y + r.Height / 2f,
-                    r.Width * 0.44f, t.Accent, (int)(28f * t.Active));
+                    r.Width * 0.55f, t.Accent, (int)(24f * t.Active));
             }
 
             using (SolidBrush fill = new SolidBrush(baseFill))
-                g.FillEllipse(fill, circle);
+                Theme.FillRound(g, fill, r, Theme.RadiusCard);
 
             if (t.Active > 0.01f)
             {
-                using (SolidBrush tint = new SolidBrush(Theme.Alpha(t.Accent, (int)(44f * t.Active))))
-                    g.FillEllipse(tint, circle);
+                using (SolidBrush tint = new SolidBrush(Theme.Alpha(t.Accent, (int)(34f * t.Active))))
+                    Theme.FillRound(g, tint, r, Theme.RadiusCard);
             }
 
             using (Pen border = new Pen(baseBorder, 1f))
-                g.DrawEllipse(border, circle);
+                Theme.DrawRound(g, border, r, Theme.RadiusCard);
 
             if (t.Active > 0.01f)
             {
-                using (Pen accent = new Pen(Theme.Alpha(t.Accent, (int)(145f * t.Active)),
-                    1f + 0.2f * t.Active))
+                using (Pen accent = new Pen(Theme.Alpha(t.Accent, (int)(170f * t.Active)),
+                    1.2f + 0.3f * t.Active))
                 {
-                    g.DrawEllipse(accent, circle);
+                    Theme.DrawRound(g, accent, r, Theme.RadiusCard);
                 }
             }
 
-            float size = r.Width * 0.48f;
+            float size = r.Width * 0.52f;
             Color icon = Theme.Blend(baseIcon, t.Accent, t.Active);
 
             Icons.Draw(g, t.Kind,

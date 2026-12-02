@@ -15,18 +15,16 @@ namespace VpnZapretTray
     }
 
     /// <summary>
-    /// Карточка раздела, которая выезжает под основной панелью.
-    /// Высоту окна анимирует MainForm; сама карточка только показывает содержимое.
+    /// Карточка раздела под главной панелью. Крестика нет: раздел закрывается
+    /// повторным кликом по иконке или Esc. Высоту окна двигает MainForm.
     /// </summary>
     public class Sheet : Panel
     {
-        private readonly Font _titleFont = Theme.FontPx(14f, true);
+        private readonly Font _titleFont = Theme.FontPx(16f, true);
 
         private Control _content;
         private string _title = "";
-        private bool _hoverClose;
-
-        public event EventHandler CloseRequested;
+        private Color _accent = Theme.AccentOff;
 
         public SheetKind Kind { get; private set; }
         public bool IsOpen { get; private set; }
@@ -37,6 +35,12 @@ namespace VpnZapretTray
                      ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             BackColor = Theme.Bg;
             Visible = false;
+        }
+
+        public void SetAccent(Mode mode)
+        {
+            _accent = ModeInfo.Accent(mode);
+            Invalidate();
         }
 
         public void ShowContent(SheetKind kind, string title, Control content)
@@ -74,10 +78,10 @@ namespace VpnZapretTray
             if (_content == null) return;
 
             _content.Bounds = new Rectangle(
-                Ui.S(16),
-                Ui.S(48),
-                Math.Max(1, Width - Ui.S(32)),
-                Math.Max(1, Height - Ui.S(60)));
+                Ui.S(20),
+                Ui.S(64),
+                Math.Max(1, Width - Ui.S(40)),
+                Math.Max(1, Height - Ui.S(84)));
         }
 
         protected override void OnResize(EventArgs e)
@@ -98,64 +102,26 @@ namespace VpnZapretTray
             RectangleF card = new RectangleF(0.5f, 0.5f, W - 1f, H - 1f);
 
             using (SolidBrush fill = new SolidBrush(Theme.Card))
-                Theme.FillRound(g, fill, card, 16f);
+                Theme.FillRound(g, fill, card, Theme.RadiusWindow);
 
-            using (Pen border = new Pen(Theme.Border, 1f))
-                Theme.DrawRound(g, border, card, 16f);
-
-            using (Pen separation = new Pen(Theme.BorderSoft, 1f))
-                g.DrawLine(separation, 16f, 40.5f, W - 16f, 40.5f);
-
-            Theme.DrawText(g, _title, _titleFont, Theme.Text,
-                new RectangleF(18, 6, W - 64, 28), StringAlignment.Near, StringAlignment.Center);
-
-            RectangleF close = new RectangleF(W - 38f, 8f, 26f, 26f);
-
-            if (_hoverClose)
+            using (GraphicsPath clip = Theme.Round(card, Theme.RadiusWindow))
             {
-                using (SolidBrush hover = new SolidBrush(Theme.CardHover))
-                    g.FillEllipse(hover, close);
+                g.SetClip(clip);
+                AuroraBackground.Draw(g, card, _accent, 1.1f, 0.55f);
+                g.ResetClip();
             }
 
-            Icons.Draw(g, IconKind.Close,
-                new RectangleF(close.X + 7f, close.Y + 7f, 12f, 12f),
-                _hoverClose ? Theme.Text : Theme.Muted, 1.5f);
-        }
+            using (Pen border = new Pen(Theme.GlassBorder, 1f))
+                Theme.DrawRound(g, border, card, Theme.RadiusWindow);
 
-        protected override void OnMouseMove(MouseEventArgs e)
-        {
-            base.OnMouseMove(e);
+            using (Pen shine = new Pen(Theme.GlassHighlight, 1f))
+                g.DrawLine(shine, 18f, 1.5f, W - 18f, 1.5f);
 
-            bool hover = InClose(e.Location);
-            if (hover == _hoverClose) return;
+            Theme.DrawText(g, _title, _titleFont, Theme.Text,
+                new RectangleF(20f, 8f, W - 40f, 30f), StringAlignment.Near, StringAlignment.Center);
 
-            _hoverClose = hover;
-            Cursor = hover ? Cursors.Hand : Cursors.Default;
-            Invalidate();
-        }
-
-        protected override void OnMouseLeave(EventArgs e)
-        {
-            base.OnMouseLeave(e);
-            if (!_hoverClose) return;
-
-            _hoverClose = false;
-            Cursor = Cursors.Default;
-            Invalidate();
-        }
-
-        protected override void OnMouseUp(MouseEventArgs e)
-        {
-            base.OnMouseUp(e);
-            if (e.Button == MouseButtons.Left && InClose(e.Location) && CloseRequested != null)
-                CloseRequested(this, EventArgs.Empty);
-        }
-
-        private bool InClose(Point p)
-        {
-            Rectangle close = new Rectangle(
-                (int)Ui.S(Width / Ui.Scale - 38f), Ui.S(8), Ui.S(26), Ui.S(26));
-            return close.Contains(p);
+            using (Pen separation = new Pen(Theme.Divider, 1f))
+                g.DrawLine(separation, 20f, 44.5f, W - 20f, 44.5f);
         }
 
         protected override void Dispose(bool disposing)

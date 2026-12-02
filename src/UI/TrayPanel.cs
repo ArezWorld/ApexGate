@@ -8,9 +8,9 @@ namespace VpnZapretTray
 {
     public class TrayPanel : Form
     {
-        private const int W = 280;
-        private const int H = 292;
-        private const int RowH = 38;
+        private const int W = 300;
+        private const int H = 300;
+        private const int RowH = 40;
 
         private readonly TrayApp _app;
         private readonly Font _headerFont = Theme.FontPx(13f, false);
@@ -72,7 +72,7 @@ namespace VpnZapretTray
         private void ApplyRegion()
         {
             if (!IsHandleCreated) return;
-            int radius = Ui.S(12);
+            int radius = Ui.S((int)Theme.RadiusWindow);
             IntPtr region = Native.CreateRoundRectRgn(0, 0, Width + 1, Height + 1, radius, radius);
             Native.SetWindowRgn(Handle, region, true);
         }
@@ -158,9 +158,9 @@ namespace VpnZapretTray
         private static int RowTop(int index)
         {
             if (index < 3) return 44 + index * RowH;
-            if (index == 3) return 162;
-            if (index == 4) return 204;
-            return 246;
+            if (index == 3) return 168;
+            if (index == 4) return 208;
+            return 252;
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -187,8 +187,8 @@ namespace VpnZapretTray
             using (Pen sep = new Pen(Theme.BorderSoft))
             {
                 g.DrawLine(sep, 14, 38, W - 14, 38);
-                g.DrawLine(sep, 14, 158, W - 14, 158);
-                g.DrawLine(sep, 14, 242, W - 14, 242);
+                g.DrawLine(sep, 14, 164, W - 14, 164);
+                g.DrawLine(sep, 14, 248, W - 14, 248);
             }
 
             DrawItem(g, 0, "Запрет", Mode.Zapret, IconKind.Shield);
@@ -208,10 +208,15 @@ namespace VpnZapretTray
 
             RectangleF row = new RectangleF(6, top + 3, W - 12, RowH - 6);
 
-            if (hover)
+            if (active)
+            {
+                using (SolidBrush b = new SolidBrush(Theme.Alpha(ModeInfo.Accent(accentMode), hover ? 34 : 22)))
+                    Theme.FillRound(g, b, row, Theme.RadiusCard);
+            }
+            else if (hover)
             {
                 using (SolidBrush b = new SolidBrush(Theme.CardHover))
-                    Theme.FillRound(g, b, row, 8f);
+                    Theme.FillRound(g, b, row, Theme.RadiusCard);
             }
 
             Color color = active ? ModeInfo.Accent(accentMode) : Theme.Text;
@@ -235,8 +240,21 @@ namespace VpnZapretTray
 
             if (index == 1 && _mode == Mode.Vpn && _app.Ping.LastPing > 0)
             {
-                Theme.DrawText(g, _app.Ping.LastPing + " мс", _pingFont, Theme.Good,
-                    new RectangleF(W - 88, top, 72, RowH), StringAlignment.Far, StringAlignment.Center);
+                Theme.DrawText(g, _app.Ping.LastPing + " мс", _pingFont, Theme.Muted,
+                    new RectangleF(W - 112, top, 88, RowH), StringAlignment.Far, StringAlignment.Center);
+            }
+
+            if (index == 2 && _mode == Mode.V2rayN && _app.V2rayN.LastExitIp.Length > 0)
+            {
+                Theme.DrawText(g, _app.V2rayN.LastExitIp, _pingFont, Theme.Muted,
+                    new RectangleF(W - 132, top, 108, RowH), StringAlignment.Far, StringAlignment.Center);
+            }
+
+            if (active)
+            {
+                Theme.Glow(g, W - 15f, top + RowH / 2f, 6f, Theme.Good, 60);
+                using (SolidBrush dot = new SolidBrush(Theme.Good))
+                    g.FillEllipse(dot, W - 17.5f, top + RowH / 2f - 2.5f, 5f, 5f);
             }
         }
 

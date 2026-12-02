@@ -13,11 +13,11 @@ namespace VpnZapretTray
         {
             _text = new RichTextBox();
             _text.Location = new Point(Ui.S(0), Ui.S(0));
-            _text.Size = new Size(Ui.S(380), Ui.S(232));
+            _text.Size = new Size(Ui.S(700), Ui.S(346));
             _text.BorderStyle = BorderStyle.None;
             _text.BackColor = Theme.Card;
             _text.ForeColor = Theme.Text;
-            _text.Font = new Font("Segoe UI", 9.5f * Ui.TextScale);
+            _text.Font = new Font("Segoe UI", 11f * Ui.TextScale);
             _text.ReadOnly = true;
             _text.DetectUrls = true;
             _text.WordWrap = true;
@@ -40,8 +40,8 @@ namespace VpnZapretTray
             Controls.Add(_text);
 
             TextScroll scroll = new TextScroll(_text);
-            scroll.Location = new Point(Ui.S(382), 0);
-            scroll.Size = new Size(Ui.S(6), Ui.S(232));
+            scroll.Location = new Point(Ui.S(704), 0);
+            scroll.Size = new Size(Ui.S(6), Ui.S(346));
             Controls.Add(scroll);
 
             BuildText();

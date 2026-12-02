@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -9,7 +9,7 @@ namespace VpnZapretTray
     /// </summary>
     public class Toggle : Control
     {
-        private readonly Font _font = Theme.FontPx(12.5f, false);
+        private readonly Font _font = Theme.FontPx(13f, false);
         private bool _checked;
         private bool _hover;
 
@@ -58,15 +58,15 @@ namespace VpnZapretTray
             if (_hover)
             {
                 using (SolidBrush b = new SolidBrush(Theme.CardHover))
-                    Theme.FillRound(g, b, new RectangleF(0, 1, W, H - 2), 7f);
+                    Theme.FillRound(g, b, new RectangleF(0, 1, W, H - 2), Theme.RadiusSmall);
             }
 
             RectangleF textRect = new RectangleF(8, 0, W - 56, H);
             Theme.DrawText(g, Text, _font, Enabled ? Theme.Text : Theme.Dim, textRect,
                 StringAlignment.Near, StringAlignment.Center);
 
-            float tw = 32f;
-            float th = 18f;
+            float tw = 36f;
+            float th = 20f;
             float tx = W - tw - 6f;
             float ty = (H - th) / 2f;
             RectangleF track = new RectangleF(tx, ty, tw, th);
@@ -75,13 +75,13 @@ namespace VpnZapretTray
             if (_hover) fill = Theme.Blend(fill, Theme.Text, 0.10f);
 
             using (SolidBrush b = new SolidBrush(fill))
-                Theme.FillRound(g, b, track, th / 2f);
+                Theme.FillRound(g, b, track, Theme.RadiusSmall);
 
             float knob = th - 4f;
             float kx = _checked ? tx + tw - knob - 2f : tx + 2f;
 
             using (SolidBrush b = new SolidBrush(Color.White))
-                g.FillEllipse(b, kx, ty + 2f, knob, knob);
+                Theme.FillRound(g, b, new RectangleF(kx, ty + 2f, knob, knob), 3f);
         }
 
         protected override void OnMouseUp(MouseEventArgs e)

@@ -23,6 +23,8 @@ namespace VpnZapretTray
 
         private readonly Settings _settings;
         private string _lastExitIp = "";
+        private int _ipChecking;
+        private DateTime _lastIpAttempt = DateTime.MinValue;
 
         public V2rayNManager(Settings settings)
         {
@@ -65,6 +67,33 @@ namespace VpnZapretTray
         public string LastExitIp
         {
             get { return _lastExitIp; }
+        }
+
+        /// <summary>
+        /// Ленивая проверка IP для уже запущенного v2rayN (не блокирует UI).
+        /// </summary>
+        public void RefreshExitIpAsync()
+        {
+            if (!string.IsNullOrEmpty(_lastExitIp)) return;
+
+            DateTime now = DateTime.UtcNow;
+            if ((now - _lastIpAttempt).TotalSeconds < 30.0) return;
+
+            if (Interlocked.CompareExchange(ref _ipChecking, 1, 0) != 0) return;
+            _lastIpAttempt = now;
+
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                try
+                {
+                    string ip = GetExitIp();
+                    if (!string.IsNullOrEmpty(ip)) _lastExitIp = ip;
+                }
+                finally
+                {
+                    Interlocked.Exchange(ref _ipChecking, 0);
+                }
+            });
         }
 
         public bool IsRunning()
@@ -208,6 +237,8 @@ namespace VpnZapretTray
         /// </summary>
         public void Stop()
         {
+            _lastExitIp = "";
+
             Process[] ps = Process.GetProcessesByName(ProcessName);
 
             foreach (Process p in ps)

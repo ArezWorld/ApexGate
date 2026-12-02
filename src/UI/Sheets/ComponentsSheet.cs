@@ -16,189 +16,84 @@ namespace VpnZapretTray
         private readonly TrayApp _app;
         private readonly MainForm _main;
 
-        private Label _zapretPath;
-        private Label _zapretVersion;
-        private Label _zapretStatus;
-        private Label _happPath;
-        private Label _happVersion;
-        private Label _happStatus;
-        private Label _v2rayPath;
-        private Label _v2rayVersion;
-        private Label _v2rayStatus;
-
-        private FlatButton _btnZapretCheck;
-        private FlatButton _btnHappCheck;
-        private FlatButton _btnV2rayCheck;
-        private readonly ToolTip _tip = new ToolTip();
+        private readonly ComponentCard _zapretCard;
+        private readonly ComponentCard _happCard;
+        private readonly ComponentCard _v2rayCard;
 
         public ComponentsSheet(TrayApp app, MainForm main)
         {
             _app = app;
             _main = main;
 
-            // --- zapret ---
-            AddLabel("Запрет", 0, 0, 90, 20, 11.5f, true, Theme.Text);
+            _zapretCard = CreateCard("Запрет", "Выбрать папку", ZapretUrl, 0);
+            _happCard = CreateCard("Happ", "Выбрать файл", HappUrl, 96);
+            _v2rayCard = CreateCard("v2rayN", "Выбрать файл", V2rayNUrl, 192);
 
-            _zapretVersion = AddLabel("—", 92, 1, 110, 18, 9.5f, false, Theme.Muted);
+            _zapretCard.BrowseClicked += delegate { BrowseZapret(); };
+            _zapretCard.CheckClicked += delegate { CheckZapret(); };
+            _zapretCard.RepoClicked += delegate { OpenUrl(ZapretUrl); };
 
-            FlatButton zapretBrowse = AddButton("Папка", 204, 0, 84, 24, ButtonStyle.Normal);
-            zapretBrowse.CenterText = true;
-            zapretBrowse.Click += delegate { BrowseZapret(); };
+            _happCard.BrowseClicked += delegate { BrowseHapp(); };
+            _happCard.CheckClicked += delegate { CheckHapp(); };
+            _happCard.RepoClicked += delegate { OpenUrl(HappUrl); };
 
-            _btnZapretCheck = AddButton("Проверить", 292, 0, 96, 24, ButtonStyle.Normal);
-            _btnZapretCheck.CenterText = true;
-            _btnZapretCheck.Click += delegate { CheckZapret(); };
+            _v2rayCard.BrowseClicked += delegate { BrowseV2rayN(); };
+            _v2rayCard.CheckClicked += delegate { CheckV2rayN(); };
+            _v2rayCard.RepoClicked += delegate { OpenUrl(V2rayNUrl); };
 
-            _zapretPath = AddLabel("", 0, 22, 388, 18, 9.5f, false, Theme.Muted);
-            _zapretStatus = AddLabel("", 0, 40, 388, 16, 9.5f, false, Theme.Muted);
-
-            AddSeparator(60);
-
-            // --- Happ ---
-            AddLabel("Happ", 0, 66, 90, 20, 11.5f, true, Theme.Text);
-
-            _happVersion = AddLabel("—", 92, 67, 110, 18, 9.5f, false, Theme.Muted);
-
-            FlatButton happBrowse = AddButton("Файл", 204, 66, 84, 24, ButtonStyle.Normal);
-            happBrowse.CenterText = true;
-            happBrowse.Click += delegate { BrowseHapp(); };
-
-            _btnHappCheck = AddButton("Проверить", 292, 66, 96, 24, ButtonStyle.Normal);
-            _btnHappCheck.CenterText = true;
-            _btnHappCheck.Click += delegate { CheckHapp(); };
-
-            _happPath = AddLabel("", 0, 88, 388, 18, 9.5f, false, Theme.Muted);
-            _happStatus = AddLabel("", 0, 106, 388, 16, 9.5f, false, Theme.Muted);
-
-            AddSeparator(122);
-
-            // --- v2rayN ---
-            AddLabel("v2rayN", 0, 126, 90, 20, 11.5f, true, Theme.Text);
-
-            _v2rayVersion = AddLabel("—", 92, 127, 110, 18, 9.5f, false, Theme.Muted);
-
-            FlatButton v2rayBrowse = AddButton("Файл", 204, 126, 84, 24, ButtonStyle.Normal);
-            v2rayBrowse.CenterText = true;
-            v2rayBrowse.Click += delegate { BrowseV2rayN(); };
-
-            _btnV2rayCheck = AddButton("Проверить", 292, 126, 96, 24, ButtonStyle.Normal);
-            _btnV2rayCheck.CenterText = true;
-            _btnV2rayCheck.Click += delegate { CheckV2rayN(); };
-
-            _v2rayPath = AddLabel("", 0, 150, 388, 18, 9.5f, false, Theme.Muted);
-            _v2rayStatus = AddLabel("", 0, 168, 388, 16, 9.5f, false, Theme.Muted);
-
-            AddSeparator(186);
-
-            // --- действия ---
-            FlatButton service = AddButton("service.bat", 0, 192, 120, 28, ButtonStyle.Normal);
+            FlatButton service = AddButton("service.bat", 0, 288, 150, 32, ButtonStyle.Normal);
             service.Click += delegate { OpenServiceBat(); };
 
-            FlatButton openHapp = AddButton("Открыть Happ", 128, 192, 130, 28, ButtonStyle.Normal);
+            FlatButton openHapp = AddButton("Открыть Happ", 158, 288, 150, 32, ButtonStyle.Normal);
             openHapp.Click += delegate { OpenHapp(); };
 
-            FlatButton v2rayLink = AddButton("V", 264, 192, 28, 28, ButtonStyle.Normal);
-            v2rayLink.CenterText = true;
+            AddLabel("Изменения сохраняются сразу.", 0, 328, 720, 18, 12f, false, Theme.Muted);
+        }
 
-            FlatButton zapretLink = AddButton("Z", 300, 192, 28, 28, ButtonStyle.Normal);
-            zapretLink.CenterText = true;
-
-            FlatButton happLink = AddButton("H", 332, 192, 28, 28, ButtonStyle.Normal);
-            happLink.CenterText = true;
-
-            zapretLink.Click += delegate { OpenUrl(ZapretUrl); };
-            happLink.Click += delegate { OpenUrl(HappUrl); };
-            v2rayLink.Click += delegate { OpenUrl(V2rayNUrl); };
-
-            _tip.SetToolTip(service, "Открыть менеджер service.bat");
-            _tip.SetToolTip(zapretLink, "Релизы zapret-discord-youtube");
-            _tip.SetToolTip(happLink, "Релизы Happ");
-            _tip.SetToolTip(v2rayLink, "Релизы v2rayN");
-
-            AddLabel("Изменения сохраняются сразу.", 0, 226, 388, 18, 9.5f, false, Theme.Muted);
+        private ComponentCard CreateCard(string title, string browseText, string url, int y)
+        {
+            ComponentCard card = new ComponentCard(title, browseText, url);
+            card.Location = new Point(0, Ui.S(y));
+            card.Size = new Size(Ui.S(720), Ui.S(88));
+            Controls.Add(card);
+            return card;
         }
 
         public override void RefreshData()
         {
-            _zapretPath.Text = string.IsNullOrEmpty(_app.Settings.ZapretPath)
-                ? "Путь не задан"
-                : _app.Settings.ZapretPath;
-
-            _happPath.Text = string.IsNullOrEmpty(_app.Settings.HappPath)
-                ? "Путь не задан"
-                : _app.Settings.HappPath;
-
-            _v2rayPath.Text = string.IsNullOrEmpty(_app.Settings.V2rayNPath)
-                ? "Путь не задан"
-                : _app.Settings.V2rayNPath;
-
-            _tip.SetToolTip(_zapretPath, _zapretPath.Text);
-            _tip.SetToolTip(_happPath, _happPath.Text);
-            _tip.SetToolTip(_v2rayPath, _v2rayPath.Text);
-
+            _zapretCard.SetPath(_app.Settings.ZapretPath);
+            _happCard.SetPath(_app.Settings.HappPath);
+            _v2rayCard.SetPath(_app.Settings.V2rayNPath);
             UpdateVersions();
         }
 
         public void UpdateVersions()
         {
-            string zapretDir = _app.Zapret.Dir;
-            string zapret = UpdateChecker.GetZapretInstalled(zapretDir);
+            string zapret = UpdateChecker.GetZapretInstalled(_app.Zapret.Dir);
             string happ = UpdateChecker.GetHappInstalled(_app.Happ.ResolvePath());
             string v2ray = UpdateChecker.GetV2rayNInstalled(_app.V2rayN.ResolvePath());
 
-            _zapretVersion.Text = zapret.Length > 0 ? "v" + zapret : "не найдена";
-            _zapretVersion.ForeColor = zapret.Length > 0 ? Theme.Muted : Theme.Danger;
-
-            _happVersion.Text = happ.Length > 0 ? "v" + happ : "не найдена";
-            _happVersion.ForeColor = happ.Length > 0 ? Theme.Muted : Theme.Danger;
-
-            _v2rayVersion.Text = v2ray.Length > 0 ? "v" + v2ray : "не найден";
-            _v2rayVersion.ForeColor = v2ray.Length > 0 ? Theme.Muted : Theme.Danger;
+            _zapretCard.SetVersion(zapret);
+            _happCard.SetVersion(happ);
+            _v2rayCard.SetVersion(v2ray);
 
             if (!_app.Zapret.IsValid)
-            {
-                _zapretStatus.ForeColor = Theme.Danger;
-                _zapretStatus.Text = "Нет service.bat или bin\\winws.exe";
-            }
+                _zapretCard.SetStatus("Не найдено", false);
             else
-            {
-                _zapretStatus.ForeColor = Theme.Good;
-                _zapretStatus.Text = "Папка найдена";
-            }
+                _zapretCard.SetStatus("Найдено", true);
 
             if (!File.Exists(_app.Happ.ResolvePath()))
-            {
-                _happStatus.ForeColor = Theme.Danger;
-                _happStatus.Text = "Happ.exe не найден";
-            }
+                _happCard.SetStatus("Не найдено", false);
             else
-            {
-                _happStatus.ForeColor = Theme.Good;
-                _happStatus.Text = "Happ.exe найден";
-            }
+                _happCard.SetStatus("Найдено", true);
 
-            string v2rayPath = _app.V2rayN.ResolvePath();
-
-            if (string.IsNullOrEmpty(v2rayPath) || !File.Exists(v2rayPath))
-            {
-                _v2rayStatus.ForeColor = Theme.Danger;
-                _v2rayStatus.Text = "v2rayN.exe не найден";
-            }
+            string v2Path = _app.V2rayN.ResolvePath();
+            if (string.IsNullOrEmpty(v2Path) || !File.Exists(v2Path))
+                _v2rayCard.SetStatus("Не найдено", false);
             else if (_app.V2rayN.IsTunUp())
-            {
-                _v2rayStatus.ForeColor = Theme.Good;
-                _v2rayStatus.Text = "TUN xray_tun · подключён";
-            }
-            else if (_app.V2rayN.IsRunning())
-            {
-                _v2rayStatus.ForeColor = Theme.Muted;
-                _v2rayStatus.Text = "Запущен, TUN не поднят";
-            }
+                _v2rayCard.SetStatus("Найдено · TUN xray_tun", true);
             else
-            {
-                _v2rayStatus.ForeColor = Theme.Good;
-                _v2rayStatus.Text = "v2rayN.exe найден";
-            }
+                _v2rayCard.SetStatus("Найдено", true);
         }
 
         private void BrowseZapret()
@@ -290,12 +185,6 @@ namespace VpnZapretTray
             }
         }
 
-        private void CheckV2rayN()
-        {
-            RefreshData();
-            _main.UpdateVersions();
-        }
-
         private static string SafeDir(string path)
         {
             try
@@ -311,9 +200,9 @@ namespace VpnZapretTray
 
         private void CheckZapret()
         {
-            _btnZapretCheck.Enabled = false;
-            _zapretStatus.ForeColor = Theme.Muted;
-            _zapretStatus.Text = "Проверяю на GitHub…";
+            _zapretCard.CheckButton.Enabled = false;
+            _zapretCard.StatusLabel.ForeColor = Theme.Muted;
+            _zapretCard.StatusLabel.Text = "Проверяю на GitHub…";
 
             string installed = UpdateChecker.GetZapretInstalled(_app.Zapret.Dir);
 
@@ -326,9 +215,8 @@ namespace VpnZapretTray
                     BeginInvoke(new Action(delegate()
                     {
                         if (IsDisposed) return;
-                        _btnZapretCheck.Enabled = true;
-                        ApplyCheck(_zapretStatus, latest, installed, Theme.AccentZapret);
-                        _zapretVersion.Text = installed.Length > 0 ? "v" + installed : "не найдена";
+                        _zapretCard.CheckButton.Enabled = true;
+                        ApplyCheck(_zapretCard.StatusLabel, latest, installed, Theme.AccentZapret);
                         _main.UpdateVersions();
                     }));
                 }
@@ -341,9 +229,9 @@ namespace VpnZapretTray
 
         private void CheckHapp()
         {
-            _btnHappCheck.Enabled = false;
-            _happStatus.ForeColor = Theme.Muted;
-            _happStatus.Text = "Проверяю на GitHub…";
+            _happCard.CheckButton.Enabled = false;
+            _happCard.StatusLabel.ForeColor = Theme.Muted;
+            _happCard.StatusLabel.Text = "Проверяю на GitHub…";
 
             string installed = UpdateChecker.GetHappInstalled(_app.Happ.ResolvePath());
 
@@ -356,9 +244,8 @@ namespace VpnZapretTray
                     BeginInvoke(new Action(delegate()
                     {
                         if (IsDisposed) return;
-                        _btnHappCheck.Enabled = true;
-                        ApplyCheck(_happStatus, latest, installed, Theme.AccentVpn);
-                        _happVersion.Text = installed.Length > 0 ? "v" + installed : "не найдена";
+                        _happCard.CheckButton.Enabled = true;
+                        ApplyCheck(_happCard.StatusLabel, latest, installed, Theme.AccentVpn);
                         _main.UpdateVersions();
                     }));
                 }
@@ -367,6 +254,12 @@ namespace VpnZapretTray
 
             thread.IsBackground = true;
             thread.Start();
+        }
+
+        private void CheckV2rayN()
+        {
+            RefreshData();
+            _main.UpdateVersions();
         }
 
         private static void ApplyCheck(Label status, string latest, string installed, Color accent)
@@ -456,12 +349,6 @@ namespace VpnZapretTray
             {
                 Log.Warn("Не удалось открыть ссылку " + url + ": " + ex.Message);
             }
-        }
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing) _tip.Dispose();
-            base.Dispose(disposing);
         }
     }
 }

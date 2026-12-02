@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
@@ -10,15 +10,15 @@ namespace VpnZapretTray
     /// </summary>
     public class MainForm : Form
     {
-        private const int W = 668;
-        private const int H = 98;
-        private const int DockGap = 6;
-        private const int DockH = 50;
-        private const int DockBottom = 6;
-        private const int SheetW = 420;
-        private const int SheetH = 310;
+        private const int W = 800;
+        private const int H = 128;
+        private const int DockGap = 8;
+        private const int DockH = 54;
+        private const int DockBottom = 8;
+        private const int SheetW = 760;
+        private const int SheetH = 450;
         private const int SheetGap = 8;
-        private const int HoverZoneH = 30;
+        private const int HoverZoneH = 40;
 
         private const int BaseHeight = H;
         private const int MenuHeight = H + DockGap + DockH + DockBottom;
@@ -36,6 +36,13 @@ namespace VpnZapretTray
 
         private readonly Timer _anim;
         private readonly Timer _hoverWatch;
+        private readonly Timer _sheetAnim;
+
+        private DateTime _sheetAnimStart;
+        private int _sheetFromTop;
+        private int _sheetToTop;
+        private bool _sheetAnimating;
+        private bool _sheetClosing;
 
         private Mode _mode = Mode.Off;
         private bool _busy;
@@ -47,6 +54,7 @@ namespace VpnZapretTray
         private string _zapretVersion = "";
         private string _happVersion = "";
         private string _v2rayVersion = "";
+        private string _v2rayIp = "";
 
         private DateTime _versionsAt = DateTime.MinValue;
         private DateTime _leaveSince = DateTime.MinValue;
@@ -109,7 +117,6 @@ namespace VpnZapretTray
             _sheet.Location = new Point(Ui.S((W - SheetW) / 2), Ui.S(MenuHeight));
             _sheet.Size = new Size(Ui.S(SheetW), Ui.S(SheetH));
             _sheet.Visible = false;
-            _sheet.CloseRequested += delegate { CloseSheet(); };
             Controls.Add(_sheet);
 
             // Поверх дока всегда находится главная панель
@@ -126,6 +133,10 @@ namespace VpnZapretTray
             _hoverWatch = new Timer();
             _hoverWatch.Interval = 55;
             _hoverWatch.Tick += delegate { HoverWatchTick(); };
+
+            _sheetAnim = new Timer();
+            _sheetAnim.Interval = 16;
+            _sheetAnim.Tick += delegate { SheetAnimTick(); };
 
             UpdateAnimationState();
         }
@@ -227,6 +238,8 @@ namespace VpnZapretTray
             _v2rayStatus = v2rayStatus ?? "—";
             _error = error ?? "";
             _strategy = Path.GetFileNameWithoutExtension(_app.Settings.Strategy ?? "");
+            _v2rayIp = _app.V2rayN.LastExitIp;
+            if (_sheet != null) _sheet.SetAccent(mode);
 
             if ((DateTime.UtcNow - _versionsAt).TotalSeconds > 30)
                 UpdateVersions();
@@ -263,7 +276,7 @@ namespace VpnZapretTray
         private void RefreshStrip()
         {
             _strip.SetState(_mode, _busy, _zapretStatus, _happStatus, _v2rayStatus, _error,
-                _zapretVersion, _happVersion, _v2rayVersion, _strategy, _app.Ping.LastPing);
+                _zapretVersion, _happVersion, _v2rayVersion, _v2rayIp, _strategy, _app.Ping.LastPing);
         }
 
         private void ShowDockWindow()
@@ -352,10 +365,21 @@ namespace VpnZapretTray
             if (_dock == null || !_dock.IsDockVisible)
                 ShowDockWindow();
 
+            bool wasOpen = _sheet.IsOpen;
+
+            if (!wasOpen)
+            {
+                _sheetAnimating = true;
+                _sheet.Top = Ui.S(PanelHeight);
+            }
+
             _sheet.ShowContent(kind, title, content);
             content.RefreshData();
 
             SetWindowHeight(PanelHeight);
+
+            if (!wasOpen)
+                AnimateSheet(Ui.S(MenuHeight), false);
         }
 
         private void DockOpenSheet(SheetKind kind)
@@ -371,15 +395,51 @@ namespace VpnZapretTray
 
         private void CloseSheet()
         {
-            if (!_sheet.IsOpen) return;
+            if (!_sheet.IsOpen || _sheetClosing) return;
 
-            _sheet.HideContent();
             _dock.SetActive(SheetKind.None);
-            SetWindowHeight(BaseHeight);
+            _sheetAnimating = true;
+            AnimateSheet(Ui.S(PanelHeight), true);
+        }
+
+        private void AnimateSheet(int targetTop, bool closing)
+        {
+            _sheetFromTop = _sheet.Top;
+            _sheetToTop = targetTop;
+            _sheetClosing = closing;
+            _sheetAnimStart = DateTime.UtcNow;
+            _sheetAnim.Start();
+        }
+
+        private void SheetAnimTick()
+        {
+            float elapsed = (float)(DateTime.UtcNow - _sheetAnimStart).TotalMilliseconds;
+            float t = elapsed / 280f;
+            if (t > 1f) t = 1f;
+
+            float eased = 1f - (1f - t) * (1f - t) * (1f - t);
+            int top = _sheetFromTop + (int)Math.Round((_sheetToTop - _sheetFromTop) * eased);
+            _sheet.Top = top;
+            ApplyRegion();
+
+            if (t < 1f) return;
+
+            _sheetAnim.Stop();
+            _sheetAnimating = false;
+
+            if (_sheetClosing)
+            {
+                _sheetClosing = false;
+                _sheet.HideContent();
+                SetWindowHeight(BaseHeight);
+            }
         }
 
         private void CloseAll()
         {
+            _sheetAnim.Stop();
+            _sheetAnimating = false;
+            _sheetClosing = false;
             if (_sheet.IsOpen) _sheet.HideContent();
 
             _dockOpen = false;
@@ -416,7 +476,7 @@ namespace VpnZapretTray
 
         private void UpdateSlidingPositions()
         {
-            if (_sheet != null && _sheet.Visible)
+            if (_sheet != null && _sheet.Visible && !_sheetAnimating)
             {
                 float st = 0f;
                 int menuH = Ui.S(MenuHeight);
@@ -454,6 +514,10 @@ namespace VpnZapretTray
 
         private void ResetToPanel()
         {
+            _sheetAnim.Stop();
+            _sheetAnimating = false;
+            _sheetClosing = false;
+
             if (_sheet != null) _sheet.HideContent();
             if (_dock != null)
             {
@@ -560,7 +624,7 @@ namespace VpnZapretTray
         {
             if (!IsHandleCreated) return;
 
-            int radius = Ui.S(16);
+            int radius = Ui.S((int)Theme.RadiusWindow);
             int panelHeight = Math.Min(ClientSize.Height, Ui.S(H));
 
             IntPtr region = Native.CreateRoundRectRgn(
@@ -593,14 +657,6 @@ namespace VpnZapretTray
 
             using (SolidBrush bg = new SolidBrush(Theme.Bg))
                 g.FillRectangle(bg, 0f, 0f, width, height);
-        }
-
-        protected override void OnMouseDown(MouseEventArgs e)
-        {
-            base.OnMouseDown(e);
-
-            if (e.Button != MouseButtons.Left || !_sheet.IsOpen) return;
-            if (!_sheet.Bounds.Contains(e.Location)) CloseSheet();
         }
 
         protected override void OnKeyDown(KeyEventArgs e)
@@ -643,6 +699,7 @@ namespace VpnZapretTray
             {
                 _anim.Dispose();
                 _hoverWatch.Dispose();
+                _sheetAnim.Dispose();
 
                 if (_settingsSheet != null) _settingsSheet.Dispose();
                 if (_componentsSheet != null) _componentsSheet.Dispose();

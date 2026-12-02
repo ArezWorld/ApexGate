@@ -23,16 +23,16 @@ namespace VpnZapretTray
 
         public LogsSheet()
         {
-            _path = AddLabel("", 0, 0, 388, 18, 8.5f, false, Theme.Muted);
-            _path.Font = new Font("Consolas", 9f * Ui.TextScale);
+            _path = AddLabel("", 0, 0, 720, 18, 11f, false, Theme.Muted);
+            _path.Font = new Font("Consolas", 10.5f * Ui.TextScale);
 
             _text = new RichTextBox();
-            _text.Location = new Point(Ui.S(0), Ui.S(20));
-            _text.Size = new Size(Ui.S(380), Ui.S(186));
+            _text.Location = new Point(Ui.S(0), Ui.S(26));
+            _text.Size = new Size(Ui.S(700), Ui.S(250));
             _text.BorderStyle = BorderStyle.None;
             _text.BackColor = Theme.Bg;
             _text.ForeColor = Theme.Text;
-            _text.Font = new Font("Consolas", 9f * Ui.TextScale);
+            _text.Font = new Font("Consolas", 10.5f * Ui.TextScale);
             _text.ReadOnly = true;
             _text.WordWrap = true;
             _text.ScrollBars = RichTextBoxScrollBars.None;
@@ -41,19 +41,21 @@ namespace VpnZapretTray
             Controls.Add(_text);
 
             _scroll = new TextScroll(_text);
-            _scroll.Location = new Point(Ui.S(382), Ui.S(20));
-            _scroll.Size = new Size(Ui.S(6), Ui.S(186));
+            _scroll.Location = new Point(Ui.S(704), Ui.S(26));
+            _scroll.Size = new Size(Ui.S(6), Ui.S(250));
             Controls.Add(_scroll);
 
-            FlatButton refresh = AddButton("Обновить", 0, 212, 112, 28, ButtonStyle.Normal);
+            FlatButton refresh = AddButton("Обновить", 0, 288, 140, 32, ButtonStyle.Normal);
             refresh.Icon = IconKind.Refresh;
             refresh.Click += delegate { LoadLog(); };
 
-            FlatButton open = AddButton("Открыть файл", 120, 212, 120, 28, ButtonStyle.Normal);
+            FlatButton open = AddButton("Открыть файл", 148, 288, 160, 32, ButtonStyle.Normal);
             open.Click += delegate { OpenTarget(false); };
 
-            FlatButton folder = AddButton("Папка", 248, 212, 90, 28, ButtonStyle.Normal);
+            FlatButton folder = AddButton("Папка", 316, 288, 100, 32, ButtonStyle.Normal);
             folder.Click += delegate { OpenTarget(true); };
+
+            AddLabel("Логи хранятся в %APPDATA%\\ApexGate\\app.log", 0, 330, 720, 18, 12f, false, Theme.Muted);
 
             Application.AddMessageFilter(this);
         }

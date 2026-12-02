@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -9,6 +9,7 @@ namespace VpnZapretTray
         Normal,
         Accent,
         Danger,
+        DangerHover,
         Ghost
     }
 
@@ -17,7 +18,7 @@ namespace VpnZapretTray
     /// </summary>
     public class FlatButton : Control
     {
-        private readonly Font _font = Theme.FontPx(12f, false);
+        private readonly Font _font = Theme.FontPx(13f, false);
         private bool _hover;
         private bool _down;
 
@@ -67,6 +68,12 @@ namespace VpnZapretTray
                 border = Theme.Alpha(Theme.Danger, _hover ? 160 : 100);
                 text = Theme.Danger;
             }
+            else if (Style == ButtonStyle.DangerHover)
+            {
+                fill = _hover ? Theme.Alpha(Theme.Danger, 32) : Theme.Card;
+                border = _hover ? Theme.Alpha(Theme.Danger, 150) : Theme.BorderSoft;
+                text = _hover ? Theme.Danger : Theme.Text;
+            }
             else if (Style == ButtonStyle.Ghost)
             {
                 fill = _hover ? Theme.CardHover : Color.Transparent;
@@ -84,13 +91,13 @@ namespace VpnZapretTray
             if (fill.A > 0)
             {
                 using (SolidBrush b = new SolidBrush(fill))
-                    Theme.FillRound(g, b, r, 8f);
+                    Theme.FillRound(g, b, r, Theme.RadiusCard);
             }
 
             if (border.A > 0)
             {
                 using (Pen p = new Pen(border, 1f))
-                    Theme.DrawRound(g, p, r, 8f);
+                    Theme.DrawRound(g, p, r, Theme.RadiusCard);
             }
 
             float textX = r.X + 9f;

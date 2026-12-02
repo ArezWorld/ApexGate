@@ -38,17 +38,14 @@ namespace VpnZapretTray
         {
             _app = app;
 
-            AddLabel("СТРАТЕГИЯ", 0, 0, 200, 14, 8.5f, true, Theme.Dim);
-
-            _strategy = AddButton("—", 0, 17, 388, 34, ButtonStyle.Normal);
+            CardPanel zapret = AddCard("Запрет", 0, 0, 350, 104);
+            _strategy = CardButton(zapret, "—", 12, 36, 326, 32, ButtonStyle.Normal);
             _strategy.ShowChevron = true;
             _strategy.Click += delegate { ShowStrategies(); };
+            _hint = CardLabel(zapret, "", 12, 74, 326, 16, 12f, false, Theme.Muted);
 
-            _hint = AddLabel("", 2, 54, 384, 16, 9f, false, Theme.Muted);
-
-            AddSeparator(76);
-
-            _autoConnect = AddToggle("Подключать Happ", 0, 80, 190);
+            CardPanel happ = AddCard("Happ", 370, 0, 350, 104);
+            _autoConnect = CardToggle(happ, "Подключать Happ", 12, 36, 326);
             _autoConnect.CheckedChanged += delegate
             {
                 if (_loading) return;
@@ -56,7 +53,7 @@ namespace VpnZapretTray
                 _app.SaveSettings();
             };
 
-            _hideHapp = AddToggle("Скрыть окно Happ", 198, 80, 190);
+            _hideHapp = CardToggle(happ, "Скрыть окно Happ", 12, 70, 326);
             _hideHapp.CheckedChanged += delegate
             {
                 if (_loading) return;
@@ -64,10 +61,42 @@ namespace VpnZapretTray
                 _app.SaveSettings();
             };
 
-            _autoStart = AddToggle("Автозапуск", 0, 110, 190);
+            CardPanel ui = AddCard("Интерфейс", 0, 116, 350, 160);
+            CardLabel(ui, "Шрифт", 12, 34, 140, 18, 12f, false, Theme.Soft);
+
+            _scaleSmall = CardButton(ui, "Мелкий", 12, 54, 96, 28, ButtonStyle.Normal);
+            _scaleSmall.CenterText = true;
+            _scaleSmall.Click += delegate { SetTextScale(0.9f); };
+
+            _scaleNormal = CardButton(ui, "Обычный", 114, 54, 96, 28, ButtonStyle.Normal);
+            _scaleNormal.CenterText = true;
+            _scaleNormal.Click += delegate { SetTextScale(1.0f); };
+
+            _scaleLarge = CardButton(ui, "Крупный", 216, 54, 96, 28, ButtonStyle.Normal);
+            _scaleLarge.CenterText = true;
+            _scaleLarge.Click += delegate { SetTextScale(1.15f); };
+
+            CardLabel(ui, "Прозрачность", 12, 92, 140, 18, 12f, false, Theme.Soft);
+
+            _opacity100 = CardButton(ui, "100%", 12, 112, 96, 28, ButtonStyle.Normal);
+            _opacity100.CenterText = true;
+            _opacity100.Click += delegate { SetOpacity(1f); };
+
+            _opacity95 = CardButton(ui, "95%", 114, 112, 96, 28, ButtonStyle.Normal);
+            _opacity95.CenterText = true;
+            _opacity95.Click += delegate { SetOpacity(0.95f); };
+
+            _opacity90 = CardButton(ui, "90%", 216, 112, 96, 28, ButtonStyle.Normal);
+            _opacity90.CenterText = true;
+            _opacity90.Click += delegate { SetOpacity(0.90f); };
+
+            _note = CardLabel(ui, "Размер и прозрачность — сразу.", 12, 142, 326, 16, 11f, false, Theme.Muted);
+
+            CardPanel manage = AddCard("Управление", 370, 116, 350, 160);
+            _autoStart = CardToggle(manage, "Автозапуск", 12, 36, 326);
             _autoStart.CheckedChanged += AutoStartChanged;
 
-            _startMin = AddToggle("Старт в трее", 198, 110, 190);
+            _startMin = CardToggle(manage, "Старт в трее", 12, 72, 326);
             _startMin.CheckedChanged += delegate
             {
                 if (_loading) return;
@@ -75,40 +104,7 @@ namespace VpnZapretTray
                 _app.SaveSettings();
             };
 
-            AddSeparator(142);
-
-            AddLabel("Шрифт", 0, 148, 70, 20, 10f, false, Theme.Text);
-
-            _scaleSmall = AddButton("Мелкий", 76, 145, 96, 26, ButtonStyle.Normal);
-            _scaleSmall.CenterText = true;
-            _scaleSmall.Click += delegate { SetTextScale(0.9f); };
-
-            _scaleNormal = AddButton("Обычный", 178, 145, 96, 26, ButtonStyle.Normal);
-            _scaleNormal.CenterText = true;
-            _scaleNormal.Click += delegate { SetTextScale(1.0f); };
-
-            _scaleLarge = AddButton("Крупный", 280, 145, 96, 26, ButtonStyle.Normal);
-            _scaleLarge.CenterText = true;
-            _scaleLarge.Click += delegate { SetTextScale(1.15f); };
-
-            AddLabel("Прозрачность", 0, 176, 120, 20, 10f, false, Theme.Text);
-
-            _opacity100 = AddButton("100%", 124, 173, 80, 26, ButtonStyle.Normal);
-            _opacity100.CenterText = true;
-            _opacity100.Click += delegate { SetOpacity(1f); };
-
-            _opacity95 = AddButton("95%", 210, 173, 80, 26, ButtonStyle.Normal);
-            _opacity95.CenterText = true;
-            _opacity95.Click += delegate { SetOpacity(0.95f); };
-
-            _opacity90 = AddButton("90%", 296, 173, 80, 26, ButtonStyle.Normal);
-            _opacity90.CenterText = true;
-            _opacity90.Click += delegate { SetOpacity(0.90f); };
-
-            _note = AddLabel("Шрифт и прозрачность — сразу.",
-                0, 202, 388, 16, 8.5f, false, Theme.Muted);
-
-            FlatButton hide = AddButton("В трей", 150, 222, 80, 24, ButtonStyle.Ghost);
+            FlatButton hide = CardButton(manage, "Свернуть в трей", 12, 112, 180, 28, ButtonStyle.Normal);
             hide.Click += delegate
             {
                 Form form = FindForm();
@@ -116,8 +112,20 @@ namespace VpnZapretTray
                 _app.NotifyHiddenToTray();
             };
 
-            FlatButton exit = AddButton("Выход", 236, 222, 152, 24, ButtonStyle.Ghost);
-            exit.ForeColor = Theme.Danger;
+            CardPanel danger = AddCard("Опасные действия", 0, 284, 720, 74);
+            CardLabel(danger,
+                "Выключает режим или закрывает приложение.",
+                12, 34, 310, 28, 11f, false, Theme.Muted);
+
+            FlatButton off = CardButton(danger, "Выключить всё", 350, 30, 170, 32, ButtonStyle.DangerHover);
+            off.Click += delegate
+            {
+                _app.SetMode(Mode.Off);
+                _note.ForeColor = Theme.Muted;
+                _note.Text = "Все режимы выключаются…";
+            };
+
+            FlatButton exit = CardButton(danger, "Выход", 530, 30, 170, 32, ButtonStyle.DangerHover);
             exit.Click += delegate
             {
                 if (MessageBox.Show(FindForm(), "Закрыть приложение?", "ApexGate · VPN / Запрет",
@@ -125,6 +133,55 @@ namespace VpnZapretTray
 
                 _app.ExitApplication();
             };
+        }
+
+        private CardPanel AddCard(string title, int x, int y, int w, int h)
+        {
+            CardPanel card = new CardPanel();
+            card.Location = new Point(Ui.S(x), Ui.S(y));
+            card.Size = new Size(Ui.S(w), Ui.S(h));
+            Controls.Add(card);
+
+            CardLabel(card, title, 12, 8, w - 24, 20, 14f, true, Theme.Text);
+            return card;
+        }
+
+        private Label CardLabel(Control parent, string text, int x, int y, int w, int h,
+            float size, bool bold, Color color)
+        {
+            Label label = new Label();
+            label.Text = text;
+            label.Location = new Point(Ui.S(x), Ui.S(y));
+            label.Size = new Size(Ui.S(w), Ui.S(h));
+            label.Font = Theme.FontPx(size, bold);
+            label.ForeColor = color;
+            label.BackColor = Theme.Card;
+            label.AutoEllipsis = true;
+            label.UseMnemonic = false;
+            parent.Controls.Add(label);
+            return label;
+        }
+
+        private FlatButton CardButton(Control parent, string text, int x, int y, int w, int h,
+            ButtonStyle style)
+        {
+            FlatButton button = new FlatButton();
+            button.Text = text;
+            button.Style = style;
+            button.Location = new Point(Ui.S(x), Ui.S(y));
+            button.Size = new Size(Ui.S(w), Ui.S(h));
+            parent.Controls.Add(button);
+            return button;
+        }
+
+        private Toggle CardToggle(Control parent, string text, int x, int y, int w)
+        {
+            Toggle toggle = new Toggle();
+            toggle.Text = text;
+            toggle.Location = new Point(Ui.S(x), Ui.S(y));
+            toggle.Size = new Size(Ui.S(w), Ui.S(32));
+            parent.Controls.Add(toggle);
+            return toggle;
         }
 
         public override void RefreshData()
@@ -141,7 +198,7 @@ namespace VpnZapretTray
             _loading = false;
 
             _note.ForeColor = Theme.Muted;
-            _note.Text = "Шрифт и прозрачность — сразу.";
+            _note.Text = "Размер и прозрачность — сразу.";
 
             UpdateScaleButtons();
             UpdateOpacityButtons();
@@ -167,7 +224,7 @@ namespace VpnZapretTray
             }
 
             _hint.ForeColor = Theme.Muted;
-            _hint.Text = "Смена стратегии перезапустит запрет, если он включён.";
+            _hint.Text = "Смена стратегии перезапустит запрет.";
         }
 
         private void UpdateScaleButtons()
@@ -237,7 +294,6 @@ namespace VpnZapretTray
                 _strategyMenu = null;
             }
 
-            // Меню могло закрыться само от повторного клика по кнопке.
             if ((DateTime.UtcNow - _strategyMenuClosedAt).TotalMilliseconds < 250)
                 return;
 

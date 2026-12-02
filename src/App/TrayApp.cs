@@ -373,6 +373,8 @@ namespace VpnZapretTray
             try { _v2rayStatus = _v2ray.GetStatusText(); }
             catch (Exception ex) { Log.Warn("Статус v2rayN: " + ex.Message); }
 
+            if (_mode == Mode.V2rayN) _v2ray.RefreshExitIpAsync();
+
             try { _ping.Tick(happStatus == "подключён"); }
             catch { }
 
