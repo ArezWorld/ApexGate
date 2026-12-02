@@ -54,6 +54,13 @@ namespace VpnZapretTray
             public int Y;
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        public struct SIZE
+        {
+            public int CX;
+            public int CY;
+        }
+
         [StructLayout(LayoutKind.Sequential, Pack = 1)]
         public struct BLENDFUNCTION
         {
@@ -65,7 +72,7 @@ namespace VpnZapretTray
 
         [DllImport("user32.dll", SetLastError = true)]
         public static extern bool UpdateLayeredWindow(IntPtr hWnd, IntPtr hdcDst,
-            IntPtr pptDst, IntPtr psize, IntPtr hdcSrc, ref POINT pptSrc,
+            ref POINT pptDst, ref SIZE psize, IntPtr hdcSrc, ref POINT pptSrc,
             int crKey, ref BLENDFUNCTION pblend, int dwFlags);
 
         [DllImport("user32.dll")]

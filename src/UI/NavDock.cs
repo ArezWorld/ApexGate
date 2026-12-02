@@ -41,6 +41,9 @@ namespace VpnZapretTray
         private int _pressedIndex = -1;
         private bool _dirty = true;
         private bool _blitFailed;
+        private bool _loggedShow;
+        private bool _loggedBlit;
+        private bool _loggedVisible;
 
         public event Action<SheetKind> OpenSheet;
 
@@ -83,6 +86,12 @@ namespace VpnZapretTray
             {
                 _appear = 0.01f;
                 Show();
+            }
+
+            if (!_loggedShow)
+            {
+                _loggedShow = true;
+                Log.Info("Док: показ " + Left + "," + Top + " " + Width + "x" + Height);
             }
 
             // Поднимаем док над обычными окнами, но не делаем его TopMost.
@@ -189,6 +198,12 @@ namespace VpnZapretTray
                     Hide();
                     try { _tip.Hide(this); } catch { }
                 }
+            }
+
+            if (!_loggedVisible && _appear >= 0.9f)
+            {
+                _loggedVisible = true;
+                Log.Info("Док: появился, alpha=" + (int)Math.Round(_appear * _appOpacity * 255f));
             }
 
             if (changed || _dirty) Render();
@@ -409,12 +424,33 @@ namespace VpnZapretTray
 
         private void Blit(Bitmap bmp)
         {
+            if (!_loggedBlit)
+            {
+                _loggedBlit = true;
+
+                int cx = Ui.S(Pad + Btn / 2);
+                int cy = Ui.S(TopPad + Btn / 2);
+                int alpha = 0;
+
+                try { alpha = bmp.GetPixel(cx, cy).A; } catch { }
+
+                Log.Info("Док: слой " + bmp.Width + "x" + bmp.Height +
+                         ", alpha кнопки=" + alpha + ", окно " + Left + "," + Top);
+            }
+
             IntPtr hBitmap = bmp.GetHbitmap(Color.FromArgb(0));
             IntPtr screen = Native.GetDC(IntPtr.Zero);
             IntPtr mem = Native.CreateCompatibleDC(screen);
             IntPtr old = Native.SelectObject(mem, hBitmap);
 
             Native.POINT src = new Native.POINT();
+            Native.POINT dst = new Native.POINT();
+            dst.X = Left;
+            dst.Y = Top;
+
+            Native.SIZE size = new Native.SIZE();
+            size.CX = bmp.Width;
+            size.CY = bmp.Height;
 
             Native.BLENDFUNCTION blend = new Native.BLENDFUNCTION();
             blend.BlendOp = 0;
@@ -423,7 +459,7 @@ namespace VpnZapretTray
                 Math.Min(255, (int)Math.Round(_appear * _appOpacity * 255f)));
             blend.AlphaFormat = 1;
 
-            bool ok = Native.UpdateLayeredWindow(Handle, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero,
+            bool ok = Native.UpdateLayeredWindow(Handle, IntPtr.Zero, ref dst, ref size,
                 mem, ref src, 0, ref blend, 2);
 
             if (!ok && !_blitFailed)
