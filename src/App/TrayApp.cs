@@ -10,6 +10,7 @@ namespace VpnZapretTray
         private readonly Settings _settings;
         private readonly ZapretManager _zapret;
         private readonly HappManager _happ;
+        private readonly V2rayNManager _v2ray;
         private readonly PingMonitor _ping;
         private readonly IconFactory _icons;
         private readonly NotifyIcon _notify;
@@ -24,6 +25,7 @@ namespace VpnZapretTray
         private volatile bool _busy;
         private Mode _mode = Mode.Off;
         private string _lastError = "";
+        private string _v2rayStatus = "—";
         private bool _exiting;
 
         public TrayApp(Mutex mutex, bool startHidden)
@@ -34,6 +36,7 @@ namespace VpnZapretTray
             Ui.TextScale = _settings.TextScale;
             _zapret = new ZapretManager(_settings);
             _happ = new HappManager(_settings);
+            _v2ray = new V2rayNManager(_settings);
             _ping = new PingMonitor(_happ);
 
             _zapret.EnsureStrategy();
@@ -64,6 +67,7 @@ namespace VpnZapretTray
             _showThread.Start();
 
             RefreshState();
+            RestoreLastMode(startHidden);
 
             if (!startHidden && !_settings.StartMinimized)
             {
@@ -84,6 +88,11 @@ namespace VpnZapretTray
         public HappManager Happ
         {
             get { return _happ; }
+        }
+
+        public V2rayNManager V2rayN
+        {
+            get { return _v2ray; }
         }
 
         public PingMonitor Ping
@@ -191,13 +200,47 @@ namespace VpnZapretTray
             _lastError = "";
             UpdateUi();
 
-            Thread worker = new Thread(delegate() { Apply(mode); });
+            Thread worker = new Thread(delegate() { Apply(mode, false); });
             worker.IsBackground = true;
             worker.Name = "ApplyMode";
             worker.Start();
         }
 
-        private void Apply(Mode mode)
+        /// <summary>
+        /// Поднимает последний режим при автозапуске. Для v2rayN важно сделать это
+        /// после входа в систему, когда ApexGate уже elevated.
+        /// </summary>
+        private void RestoreLastMode(bool startHidden)
+        {
+            if (!startHidden) return;
+            if (_settings.LastMode != (int)Mode.V2rayN) return;
+            if (_mode != Mode.Off) return; // уже работает другой/этот режим
+
+            Thread worker = new Thread(delegate()
+            {
+                try
+                {
+                    Log.Info("Автозапуск: поднимаю v2rayN");
+                    _v2ray.Start();
+                    Log.Info("Автозапуск: v2rayN готов");
+                }
+                catch (Exception ex)
+                {
+                    Log.Error("Автозапуск v2rayN", ex);
+                }
+                finally
+                {
+                    try { _panel.BeginInvoke(new Action(delegate() { RefreshState(); })); }
+                    catch { }
+                }
+            });
+
+            worker.IsBackground = true;
+            worker.Name = "RestoreV2rayN";
+            worker.Start();
+        }
+
+        private void Apply(Mode mode, bool silent)
         {
             string error = null;
             bool manualHapp = mode == Mode.Vpn && !_settings.AutoConnectHapp;
@@ -206,21 +249,33 @@ namespace VpnZapretTray
             {
                 Log.Info("=== Переключение в режим: " + ModeInfo.Name(mode) + " ===");
 
-                if (mode == Mode.Zapret)
+                if (mode == Mode.V2rayN)
                 {
+                    _zapret.Disable();
+                    _happ.Disconnect();
+                    _v2ray.Start();
+                }
+                else if (mode == Mode.Zapret)
+                {
+                    _v2ray.Stop();
                     _happ.Disconnect();
                     _zapret.Enable();
                 }
                 else if (mode == Mode.Vpn)
                 {
+                    _v2ray.Stop();
                     _zapret.Disable();
                     _happ.Connect();
                 }
                 else
                 {
+                    _v2ray.Stop();
                     _zapret.Disable();
                     _happ.Disconnect();
                 }
+
+                _settings.LastMode = (int)mode;
+                _settings.Save();
 
                 Log.Info("Режим применён: " + ModeInfo.Name(mode));
             }
@@ -228,6 +283,11 @@ namespace VpnZapretTray
             {
                 error = ex.Message;
                 Log.Error("Ошибка при переключении в " + ModeInfo.Name(mode), ex);
+
+                if (mode == Mode.V2rayN)
+                {
+                    try { _v2ray.Stop(); } catch { }
+                }
             }
 
             _busy = false;
@@ -239,6 +299,8 @@ namespace VpnZapretTray
                     _lastError = error ?? "";
                     RefreshState();
 
+                    if (silent) return;
+
                     if (error != null)
                     {
                         _notify.ShowBalloonTip(7000, "Ошибка переключения", Shorten(error, 200), ToolTipIcon.Error);
@@ -247,6 +309,11 @@ namespace VpnZapretTray
                     {
                         _notify.ShowBalloonTip(3500, "Happ запущен",
                             "Нажмите «Подключить» в окне Happ.", ToolTipIcon.Info);
+                    }
+                    else if (mode == Mode.V2rayN && _v2ray.LastExitIp.Length > 0)
+                    {
+                        _notify.ShowBalloonTip(2000, "v2rayN", "Подключено · " + _v2ray.LastExitIp,
+                            ToolTipIcon.Info);
                     }
                     else
                     {
@@ -265,9 +332,16 @@ namespace VpnZapretTray
             {
                 try
                 {
-                    if (_zapret.IsRunning) _mode = Mode.Zapret;
+                    if (_v2ray.IsTunUp()) _mode = Mode.V2rayN;
                     else if (_happ.IsTunnelUp()) _mode = Mode.Vpn;
+                    else if (_zapret.IsRunning) _mode = Mode.Zapret;
                     else _mode = Mode.Off;
+
+                    if (_mode != Mode.Off && _settings.LastMode != (int)_mode)
+                    {
+                        _settings.LastMode = (int)_mode;
+                        _settings.Save();
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -296,6 +370,9 @@ namespace VpnZapretTray
             try { happStatus = _happ.GetStatusText(); }
             catch (Exception ex) { Log.Warn("Статус Happ: " + ex.Message); }
 
+            try { _v2rayStatus = _v2ray.GetStatusText(); }
+            catch (Exception ex) { Log.Warn("Статус v2rayN: " + ex.Message); }
+
             try { _ping.Tick(happStatus == "подключён"); }
             catch { }
 
@@ -304,6 +381,7 @@ namespace VpnZapretTray
 
             string tip = "VPN/Запрет: " + ModeInfo.Short(_mode);
             if (_mode == Mode.Vpn && _ping.LastPing > 0) tip += " · " + _ping.LastPing + " мс";
+            if (_mode == Mode.V2rayN && _v2ray.LastExitIp.Length > 0) tip += " · " + _v2ray.LastExitIp;
             if (_busy) tip = "Переключаю…";
             _notify.Text = Shorten(tip, 63);
 
