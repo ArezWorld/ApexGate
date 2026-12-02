@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Globalization;
 using System.IO;
 
 namespace VpnZapretTray
@@ -11,6 +12,8 @@ namespace VpnZapretTray
         public bool AutoConnectHapp = true;
         public bool StartMinimized = false;
         public bool HideHappWindow = true;
+        public float TextScale = 1f;
+        public float WindowOpacity = 0.95f;
 
         public static string DataDir
         {
@@ -54,6 +57,20 @@ namespace VpnZapretTray
                         else if (key.Equals("AutoConnectHapp", StringComparison.OrdinalIgnoreCase)) s.AutoConnectHapp = val == "1";
                         else if (key.Equals("StartMinimized", StringComparison.OrdinalIgnoreCase)) s.StartMinimized = val == "1";
                         else if (key.Equals("HideHappWindow", StringComparison.OrdinalIgnoreCase)) s.HideHappWindow = val == "1";
+                        else if (key.Equals("TextScale", StringComparison.OrdinalIgnoreCase))
+                        {
+                            float scale;
+                            if (float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out scale) &&
+                                scale >= 0.85f && scale <= 1.3f)
+                                s.TextScale = scale;
+                        }
+                        else if (key.Equals("Opacity", StringComparison.OrdinalIgnoreCase))
+                        {
+                            float opacity;
+                            if (float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out opacity) &&
+                                opacity >= 0.75f && opacity <= 1f)
+                                s.WindowOpacity = opacity;
+                        }
                     }
                 }
             }
@@ -81,6 +98,8 @@ namespace VpnZapretTray
                     w.WriteLine("AutoConnectHapp=" + (AutoConnectHapp ? "1" : "0"));
                     w.WriteLine("StartMinimized=" + (StartMinimized ? "1" : "0"));
                     w.WriteLine("HideHappWindow=" + (HideHappWindow ? "1" : "0"));
+                    w.WriteLine("TextScale=" + TextScale.ToString("0.##", CultureInfo.InvariantCulture));
+                    w.WriteLine("Opacity=" + WindowOpacity.ToString("0.##", CultureInfo.InvariantCulture));
                 }
             }
             catch (Exception ex)

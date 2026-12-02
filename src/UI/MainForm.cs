@@ -1,0 +1,471 @@
+﻿using System;
+using System.Drawing;
+using System.IO;
+using System.Windows.Forms;
+
+namespace VpnZapretTray
+{
+    /// <summary>
+    /// Горизонтальная панель. Разделы открываются иконками, которые выезжают под ней.
+    /// </summary>
+    public class MainForm : Form
+    {
+        private const int W = 700;
+        private const int H = 104;
+        private const int DockGap = 6;
+        private const int DockH = 54;
+        private const int DockBottom = 8;
+        private const int SheetW = 420;
+        private const int SheetH = 310;
+        private const int SheetGap = 10;
+
+        private const int BaseHeight = H;
+        private const int MenuHeight = H + DockGap + DockH + DockBottom;
+        private const int PanelHeight = MenuHeight + SheetH + SheetGap;
+
+        private readonly TrayApp _app;
+
+        private readonly StripView _strip;
+        private readonly NavDock _dock;
+        private readonly Sheet _sheet;
+        private readonly SettingsSheet _settingsSheet;
+        private readonly ComponentsSheet _componentsSheet;
+        private readonly LogsSheet _logsSheet;
+        private readonly HelpSheet _helpSheet;
+
+        private readonly Timer _anim;
+        private readonly Timer _resize;
+
+        private Mode _mode = Mode.Off;
+        private bool _busy;
+        private string _zapretStatus = "—";
+        private string _happStatus = "—";
+        private string _error = "";
+        private string _strategy = "";
+        private string _server = "";
+        private string _zapretVersion = "";
+        private string _happVersion = "";
+
+        private DateTime _versionsAt = DateTime.MinValue;
+        private int _targetHeight;
+        private bool _dockOpen;
+        private bool _forceClose;
+
+        public MainForm(TrayApp app)
+        {
+            _app = app;
+
+            Text = "VPN / Запрет";
+            FormBorderStyle = FormBorderStyle.None;
+            StartPosition = FormStartPosition.CenterScreen;
+            ShowInTaskbar = true;
+            MinimizeBox = false;
+            MaximizeBox = false;
+            BackColor = Theme.Bg;
+            ForeColor = Theme.Text;
+            Font = new Font("Segoe UI", 9f);
+            AutoScaleMode = AutoScaleMode.None;
+            KeyPreview = true;
+            DoubleBuffered = true;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
+                     ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+
+            ClientSize = new Size(Ui.S(W), Ui.S(BaseHeight));
+
+            try
+            {
+                Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            }
+            catch { }
+
+            _strip = new StripView();
+            _strip.Location = new Point(0, 0);
+            _strip.Size = new Size(Ui.S(W), Ui.S(H));
+            _strip.ValueChanged += delegate { _app.SetMode(_strip.Value); };
+            _strip.MenuClicked += delegate { ToggleMenu(); };
+            _strip.MinimizeClicked += delegate { WindowState = FormWindowState.Minimized; };
+            _strip.CloseClicked += delegate
+            {
+                Hide();
+                _app.NotifyHiddenToTray();
+            };
+            _strip.DragRequested += delegate
+            {
+                Native.ReleaseCapture();
+                Native.SendMessage(Handle, 0xA1, (IntPtr)2, IntPtr.Zero);
+            };
+            Controls.Add(_strip);
+
+            _settingsSheet = new SettingsSheet(app);
+            _componentsSheet = new ComponentsSheet(app, this);
+            _logsSheet = new LogsSheet();
+            _helpSheet = new HelpSheet();
+
+            _dock = new NavDock();
+            _dock.Location = new Point(Ui.S((W - 190) / 2), Ui.S(H + DockGap));
+            _dock.Visible = false;
+            _dock.OpenSheet += delegate(SheetKind kind) { DockOpenSheet(kind); };
+            Controls.Add(_dock);
+
+            _sheet = new Sheet();
+            _sheet.Location = new Point(Ui.S((W - SheetW) / 2), Ui.S(MenuHeight));
+            _sheet.Size = new Size(Ui.S(SheetW), Ui.S(SheetH));
+            _sheet.Visible = false;
+            _sheet.CloseRequested += delegate { CloseSheet(); };
+            Controls.Add(_sheet);
+
+            _anim = new Timer();
+            _anim.Interval = 40;
+            _anim.Tick += delegate { _strip.Step(); };
+
+            _resize = new Timer();
+            _resize.Interval = 15;
+            _resize.Tick += delegate { ResizeTick(); };
+
+            UpdateAnimationState();
+        }
+
+        public SheetKind CurrentSheet
+        {
+            get { return _sheet.IsOpen ? _sheet.Kind : SheetKind.None; }
+        }
+
+        public bool IsMenuOpen
+        {
+            get { return _dockOpen; }
+        }
+
+        public void UpdateState(Mode mode, bool busy, string zapretStatus, string happStatus, string error)
+        {
+            _mode = mode;
+            _busy = busy;
+            _zapretStatus = zapretStatus ?? "—";
+            _happStatus = happStatus ?? "—";
+            _error = error ?? "";
+            _strategy = Path.GetFileNameWithoutExtension(_app.Settings.Strategy ?? "");
+            _server = HappManager.LastServerName();
+
+            if ((DateTime.UtcNow - _versionsAt).TotalSeconds > 30)
+                UpdateVersions();
+            else
+                RefreshStrip();
+
+            if (_sheet.IsOpen && _sheet.Kind == SheetKind.Settings)
+                _settingsSheet.ReloadStrategies();
+
+            UpdateAnimationState();
+            Invalidate();
+        }
+
+        public void UpdateVersions()
+        {
+            _zapretVersion = UpdateChecker.GetZapretInstalled(_app.Zapret.Dir);
+            _happVersion = UpdateChecker.GetHappInstalled(_app.Happ.ResolvePath());
+            _versionsAt = DateTime.UtcNow;
+
+            _componentsSheet.UpdateVersions();
+            RefreshStrip();
+            Invalidate();
+        }
+
+        public void ReloadStrategies()
+        {
+            _settingsSheet.ReloadStrategies();
+            _strategy = Path.GetFileNameWithoutExtension(_app.Settings.Strategy ?? "");
+            RefreshStrip();
+            Invalidate();
+        }
+
+        private void RefreshStrip()
+        {
+            _strip.SetState(_mode, _busy, _zapretStatus, _happStatus, _error,
+                _zapretVersion, _happVersion, _strategy, _server, _app.Ping.LastPing);
+        }
+
+        public void OpenMenu()
+        {
+            _dockOpen = true;
+            _dock.Visible = true;
+            _dock.SetActive(_sheet.IsOpen ? _sheet.Kind : SheetKind.None);
+            _strip.SetMenuActive(true);
+
+            ResizeTo(MenuHeight);
+        }
+
+        public void ShowSheet(SheetKind kind)
+        {
+            SheetContent content;
+            string title;
+
+            switch (kind)
+            {
+                case SheetKind.Components:
+                    content = _componentsSheet;
+                    title = "Компоненты";
+                    break;
+                case SheetKind.Settings:
+                    content = _settingsSheet;
+                    title = "Настройки";
+                    break;
+                case SheetKind.Logs:
+                    content = _logsSheet;
+                    title = "Логи";
+                    break;
+                case SheetKind.Help:
+                    content = _helpSheet;
+                    title = "Справка";
+                    break;
+                default:
+                    return;
+            }
+
+            _dockOpen = true;
+            _dock.Visible = true;
+            _dock.SetActive(kind);
+            _strip.SetMenuActive(true);
+
+            _sheet.ShowContent(kind, title, content);
+            content.RefreshData();
+
+            ResizeTo(PanelHeight);
+        }
+
+        private void DockOpenSheet(SheetKind kind)
+        {
+            if (_sheet.IsOpen && _sheet.Kind == kind)
+            {
+                CloseSheet();
+                return;
+            }
+
+            ShowSheet(kind);
+        }
+
+        private void ToggleMenu()
+        {
+            if (_dockOpen || _sheet.IsOpen)
+            {
+                CloseAll();
+                return;
+            }
+
+            OpenMenu();
+        }
+
+        private void CloseSheet()
+        {
+            if (!_sheet.IsOpen) return;
+
+            _dock.SetActive(SheetKind.None);
+            _targetHeight = Ui.S(MenuHeight);
+            _resize.Start();
+        }
+
+        private void CloseAll()
+        {
+            _strip.SetMenuActive(false);
+            _targetHeight = Ui.S(BaseHeight);
+            _resize.Start();
+        }
+
+        private void ResizeTo(int logicalHeight)
+        {
+            int target = Ui.S(logicalHeight);
+            Screen screen = Screen.FromControl(this);
+            Rectangle area = screen.WorkingArea;
+
+            if (Top + target > area.Bottom - Ui.S(8))
+                Top = Math.Max(area.Top + Ui.S(8), area.Bottom - target - Ui.S(8));
+
+            _targetHeight = target;
+            _resize.Start();
+        }
+
+        private void ResizeTick()
+        {
+            int diff = _targetHeight - ClientSize.Height;
+
+            if (Math.Abs(diff) <= 1)
+            {
+                ClientSize = new Size(ClientSize.Width, _targetHeight);
+                _resize.Stop();
+
+                if (_targetHeight == Ui.S(BaseHeight))
+                {
+                    _sheet.HideContent();
+                    _dock.SetActive(SheetKind.None);
+                    _dock.Visible = false;
+                    _dockOpen = false;
+                    _strip.SetMenuActive(false);
+                }
+                else if (_targetHeight == Ui.S(MenuHeight))
+                {
+                    _sheet.HideContent();
+                }
+                return;
+            }
+
+            int step = (int)Math.Round(diff * 0.38);
+            if (step == 0) step = diff > 0 ? 1 : -1;
+
+            ClientSize = new Size(ClientSize.Width, ClientSize.Height + step);
+        }
+
+        public void ShowFromTray()
+        {
+            UpdateVersions();
+            _settingsSheet.RefreshData();
+
+            if (!Visible) Show();
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+
+            Activate();
+            BringToFront();
+            UpdateAnimationState();
+        }
+
+        public void CloseForExit()
+        {
+            _forceClose = true;
+            Close();
+        }
+
+        public void SetOpacity(float value)
+        {
+            if (value < 0.75f) value = 0.75f;
+            if (value > 1f) value = 1f;
+
+            Opacity = value;
+            ApplyRegion();
+        }
+
+        private void UpdateAnimationState()
+        {
+            if (_anim == null) return;
+
+            bool run = Visible && WindowState != FormWindowState.Minimized;
+            if (run && !_anim.Enabled) _anim.Start();
+            else if (!run && _anim.Enabled) _anim.Stop();
+        }
+
+        protected override void OnVisibleChanged(EventArgs e)
+        {
+            base.OnVisibleChanged(e);
+            UpdateAnimationState();
+        }
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                CreateParams cp = base.CreateParams;
+                cp.ClassStyle |= 0x20000; // CS_DROPSHADOW
+                return cp;
+            }
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+
+            try
+            {
+                int dark = 1;
+                if (Native.DwmSetWindowAttribute(Handle, 20, ref dark, sizeof(int)) != 0)
+                    Native.DwmSetWindowAttribute(Handle, 19, ref dark, sizeof(int));
+            }
+            catch { }
+
+            ApplyRegion();
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+
+            if (_strip != null) _strip.Width = ClientSize.Width;
+
+            ApplyRegion();
+            UpdateAnimationState();
+        }
+
+        private void ApplyRegion()
+        {
+            if (!IsHandleCreated) return;
+
+            int radius = Ui.S(16);
+            IntPtr region = Native.CreateRoundRectRgn(0, 0, Width + 1, Height + 1, radius, radius);
+            Native.SetWindowRgn(Handle, region, true);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            Theme.Prepare(g);
+            g.ScaleTransform(Ui.Scale, Ui.Scale);
+
+            float width = ClientSize.Width / Ui.Scale;
+            float height = ClientSize.Height / Ui.Scale;
+
+            using (SolidBrush bg = new SolidBrush(Theme.Bg))
+                g.FillRectangle(bg, 0f, 0f, width, height);
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+
+            if (e.Button != MouseButtons.Left || !_sheet.IsOpen) return;
+            if (!_sheet.Bounds.Contains(e.Location)) CloseSheet();
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            if (e.KeyCode != Keys.Escape) return;
+
+            if (_sheet.IsOpen)
+            {
+                CloseSheet();
+                return;
+            }
+
+            if (_dockOpen)
+            {
+                CloseAll();
+                return;
+            }
+
+            Hide();
+            _app.NotifyHiddenToTray();
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (!_forceClose && e.CloseReason == CloseReason.UserClosing)
+            {
+                e.Cancel = true;
+                Hide();
+                _app.NotifyHiddenToTray();
+                return;
+            }
+
+            base.OnFormClosing(e);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _anim.Dispose();
+                _resize.Dispose();
+
+                if (_settingsSheet != null) _settingsSheet.Dispose();
+                if (_componentsSheet != null) _componentsSheet.Dispose();
+                if (_logsSheet != null) _logsSheet.Dispose();
+                if (_helpSheet != null) _helpSheet.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+    }
+}

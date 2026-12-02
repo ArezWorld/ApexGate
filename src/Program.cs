@@ -119,11 +119,53 @@ namespace VpnZapretTray
                 catch { }
             }
 
+            // Переименованные при обновлении exe (VpnZapretTray.old_*.exe) тоже считаются
+            // нашим экземпляром и должны быть закрыты, иначе они держат single-instance.
+            try
+            {
+                foreach (Process p in Process.GetProcesses())
+                {
+                    try
+                    {
+                        if (p.Id == selfPid) continue;
+
+                        string name;
+                        try { name = p.ProcessName; }
+                        catch { continue; }
+
+                        if (!name.StartsWith("VpnZapretTray", StringComparison.OrdinalIgnoreCase))
+                            continue;
+
+                        if (name.Equals("VpnZapretTray", StringComparison.OrdinalIgnoreCase) ||
+                            name.Equals("VpnZapretTray.old", StringComparison.OrdinalIgnoreCase))
+                            continue; // уже обработано выше
+
+                        DateTime started;
+                        try { started = p.StartTime; }
+                        catch { continue; }
+
+                        if (started < exeTime.AddSeconds(-2))
+                        {
+                            Log.Info("Закрываю переименованный экземпляр PID " + p.Id +
+                                     " (" + name + ", запущен " + started.ToString("HH:mm:ss") + ")");
+                            p.Kill();
+                            p.WaitForExit(3000);
+                        }
+                    }
+                    catch { }
+                    finally { p.Dispose(); }
+                }
+            }
+            catch { }
+
             try
             {
                 string dir = Path.GetDirectoryName(Application.ExecutablePath);
-                string old = Path.Combine(dir, "VpnZapretTray.old.exe");
-                if (File.Exists(old)) File.Delete(old);
+
+                foreach (string old in Directory.GetFiles(dir, "VpnZapretTray.old*.exe"))
+                {
+                    try { File.Delete(old); } catch { }
+                }
             }
             catch { }
         }

@@ -30,36 +30,49 @@ powershell -ExecutionPolicy Bypass -File .\release.ps1
 
 ```
 src\
-  Program.cs        — точка входа, единственный экземпляр
-  TrayApp.cs        — трей и логика переключения
-  TrayPanel.cs      — меню в трее
-  SettingsForm.cs   — главное окно
-  PathsForm.cs      — настройки путей, проверка обновлений
-  HelpForm.cs       — справка
-  ModeSwitch.cs     — переключатель режимов
-  DarkCheckBox.cs   — чекбокс под тёмную тему
-  GearButton.cs     — шестерёнка
-  HelpButton.cs     — кнопка «?»
-  LogoButton.cs     — кнопки-логотипы Z/H
-  ZapretManager.cs  — служба zapret и разбор стратегий
-  HappManager.cs    — управление Happ через deep links
-  PingMonitor.cs    — пинг текущего сервера Happ
-  UpdateChecker.cs  — проверка версий
-  ServiceApi.cs     — WinAPI для служб
-  ProcessLauncher.cs— запуск Happ без прав администратора
-  Autostart.cs      — задача Планировщика
-  Detect.cs         — автопоиск путей
-  Settings.cs       — settings.ini
-  IconFactory.cs    — иконки трея
-  Theme.cs          — оформление
-  Log.cs            — лог
+  Program.cs          — точка входа, единственный экземпляр
+  AssemblyInfo.cs     — версия
+  App\
+    TrayApp.cs        — трей и логика переключения
+    Settings.cs       — settings.ini
+    Log.cs            — лог
+  Core\
+    ZapretManager.cs  — служба zapret и разбор стратегий
+    HappManager.cs    — управление Happ через deep links
+    PingMonitor.cs    — пинг текущего сервера Happ
+    UpdateChecker.cs  — проверка версий
+    ServiceApi.cs     — WinAPI для служб
+    ProcessLauncher.cs— запуск Happ без прав администратора
+    Autostart.cs      — задача Планировщика
+    Detect.cs         — автопоиск путей
+    Native.cs         — WinAPI
+  UI\
+    Theme.cs          — палитра, шрифты, примитивы
+    Brand.cs          — логотип и app.ico
+    Icons.cs          — векторные иконки
+    MainForm.cs       — горизонтальная панель и выезжающие разделы
+    StripView.cs      — вся панель: название, режимы, меню, анимация
+    NavDock.cs        — ряд иконок разделов под панелью
+    Sheet.cs          — карточка раздела
+    SheetContent.cs   — база блоков меню
+    IconTab.cs        — круглая иконка-кнопка
+    FlatButton.cs     — скруглённая кнопка
+    Toggle.cs         — переключатель
+    TextScroll.cs     — тонкий скроллбар
+    MenuTheme.cs      — оформление контекстных меню
+    IconFactory.cs    — иконки трея
+    TrayPanel.cs      — меню в трее
+    Sheets\
+      SettingsSheet.cs
+      ComponentsSheet.cs
+      LogsSheet.cs
+      HelpSheet.cs
 tools\
-  make-icon.ps1     — генерация app.ico
-  selftest.cs       — консольная проверка
-  dev\              — вспомогательные UI-тесты (не входят в релиз)
-app.manifest        — requireAdministrator, DPI aware
-build.ps1           — сборка
-release.ps1         — релизный zip
+  selftest.cs         — консольная проверка
+  dev\                — вспомогательные UI-тесты (не входят в релиз)
+app.manifest          — requireAdministrator, DPI aware
+build.ps1             — сборка (генерирует app.ico из Brand)
+release.ps1           — релизный zip
 .github\workflows\build.yml — сборка в GitHub Actions
 ```
 
@@ -68,8 +81,7 @@ release.ps1         — релизный zip
 При выпуске новой версии обновите:
 
 - `src/AssemblyInfo.cs`;
-- `src/SettingsForm.cs` (подпись версии внизу);
-- `src/HelpForm.cs` (подпись в справке);
+- `src/UI/Sheets/HelpSheet.cs` (подпись в справке);
 - `release.ps1` (`$version`);
 - `README.md` (имя архива);
 - `CHANGELOG.md`.
@@ -84,8 +96,8 @@ Workflow `.github/workflows/build.yml` собирает проект на `windo
 ## Публикация
 
 ```powershell
-git tag v1.7.2
-git push origin v1.7.2
+git tag v1.8.0
+git push origin v1.8.0
 ```
 
 Тег должен совпадать с версией в `release.ps1`.

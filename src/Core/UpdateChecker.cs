@@ -152,7 +152,7 @@ namespace VpnZapretTray
                 ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
 
                 HttpWebRequest request = (HttpWebRequest)WebRequest.Create(url);
-                request.UserAgent = "VpnZapretTray/1.7.2";
+                request.UserAgent = "VpnZapretTray/1.8.0";
                 request.Timeout = 10000;
                 request.ReadWriteTimeout = 10000;
                 request.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;

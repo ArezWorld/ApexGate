@@ -1,10 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.IO;
 using System.Windows.Forms;
-using Microsoft.Win32;
 
 namespace VpnZapretTray
 {
@@ -15,6 +13,11 @@ namespace VpnZapretTray
         private const int RowH = 38;
 
         private readonly TrayApp _app;
+        private readonly Font _headerFont = Theme.FontPx(13f, false);
+        private readonly Font _rowFont = Theme.FontPx(14f, false);
+        private readonly Font _rowBold = Theme.FontPx(14f, true);
+        private readonly Font _pingFont = Theme.FontPx(11f, false);
+
         private Mode _mode = Mode.Off;
         private bool _busy;
         private string _hint = "";
@@ -68,8 +71,8 @@ namespace VpnZapretTray
         private void ApplyRegion()
         {
             if (!IsHandleCreated) return;
-            int r = Ui.S(10);
-            IntPtr region = Native.CreateRoundRectRgn(0, 0, Width + 1, Height + 1, r, r);
+            int radius = Ui.S(12);
+            IntPtr region = Native.CreateRoundRectRgn(0, 0, Width + 1, Height + 1, radius, radius);
             Native.SetWindowRgn(Handle, region, true);
         }
 
@@ -100,8 +103,13 @@ namespace VpnZapretTray
             _mode = mode;
             _busy = busy;
             _hint = hint ?? "";
-            _serverName = ReadLastServerName();
+            _serverName = HappManager.LastServerName();
             Invalidate();
+        }
+
+        public void RefreshRegion()
+        {
+            ApplyRegion();
         }
 
         protected override void OnVisibleChanged(EventArgs e)
@@ -120,20 +128,6 @@ namespace VpnZapretTray
         {
             base.OnKeyDown(e);
             if (e.KeyCode == Keys.Escape) Hide();
-        }
-
-        private static string ReadLastServerName()
-        {
-            try
-            {
-                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(
-                    @"Software\Happ\OrganizationDefaults\Preferences"))
-                {
-                    if (k == null) return "";
-                    return (k.GetValue("lastServerName") as string) ?? "";
-                }
-            }
-            catch { return ""; }
         }
 
         private string HeaderText()
@@ -170,32 +164,28 @@ namespace VpnZapretTray
             using (Pen border = new Pen(Theme.Border))
                 g.DrawRectangle(border, 0.5f, 0.5f, W - 1f, H - 1f);
 
-            using (Font headerFont = Theme.FontPx(11.5f, false))
-            {
-                Color headerColor = _busy
-                    ? Theme.Muted
-                    : (_hint.Length > 0 ? Theme.Danger : Theme.Text);
+            Brand.Tray(g, _mode, new RectangleF(12f, 12f, 18f, 18f));
 
-                using (SolidBrush dot = new SolidBrush(ModeInfo.Accent(_mode)))
-                    g.FillEllipse(dot, 14f, 14f, 8f, 8f);
+            Color headerColor = _busy
+                ? Theme.Muted
+                : (_hint.Length > 0 ? Theme.Danger : Theme.Text);
 
-                Theme.DrawText(g, HeaderText(), headerFont, headerColor,
-                    new RectangleF(28, 8, W - 42, 22), StringAlignment.Near, StringAlignment.Center);
-            }
+            Theme.DrawText(g, HeaderText(), _headerFont, headerColor,
+                new RectangleF(36, 8, W - 50, 22), StringAlignment.Near, StringAlignment.Center);
 
-            using (Pen sep = new Pen(Theme.Border))
+            using (Pen sep = new Pen(Theme.BorderSoft))
             {
                 g.DrawLine(sep, 14, 38, W - 14, 38);
                 g.DrawLine(sep, 14, 158, W - 14, 158);
             }
 
-            DrawItem(g, 0, "Запрет", Mode.Zapret);
-            DrawItem(g, 1, "Happ", Mode.Vpn);
-            DrawItem(g, 2, "Настройки", Mode.Off);
-            DrawItem(g, 3, "Выключить", Mode.Off);
+            DrawItem(g, 0, "Запрет", Mode.Zapret, IconKind.Shield);
+            DrawItem(g, 1, "Happ", Mode.Vpn, IconKind.Globe);
+            DrawItem(g, 2, "Настройки", Mode.Off, IconKind.Gear);
+            DrawItem(g, 3, "Выключить", Mode.Off, IconKind.Power);
         }
 
-        private void DrawItem(Graphics g, int index, string text, Mode accentMode)
+        private void DrawItem(Graphics g, int index, string text, Mode accentMode, IconKind icon)
         {
             int top = RowTop(index);
             bool active = (accentMode == Mode.Zapret || accentMode == Mode.Vpn) && _mode == accentMode;
@@ -206,33 +196,25 @@ namespace VpnZapretTray
             if (hover)
             {
                 using (SolidBrush b = new SolidBrush(Theme.CardHover))
-                    Theme.FillRound(g, b, row, 6f);
-            }
-
-            if (active)
-            {
-                using (SolidBrush dot = new SolidBrush(ModeInfo.Accent(accentMode)))
-                    g.FillEllipse(dot, 12f, top + (RowH - 6) / 2f, 6f, 6f);
+                    Theme.FillRound(g, b, row, 8f);
             }
 
             Color color = active ? ModeInfo.Accent(accentMode) : Theme.Text;
 
-            using (Font font = Theme.FontPx(12.5f, active))
-            {
-                Theme.DrawText(g, text, font, color,
-                    new RectangleF(24, top, W - 34, RowH), StringAlignment.Near, StringAlignment.Center);
-            }
+            Icons.Draw(g, icon, new RectangleF(14f, top + (RowH - 16f) / 2f, 16f, 16f),
+                active ? color : Theme.Muted, 1.4f);
+
+            Font font = active ? _rowBold : _rowFont;
+            Theme.DrawText(g, text, font, color,
+                new RectangleF(38, top, W - 48, RowH), StringAlignment.Near, StringAlignment.Center);
 
             if (index == 0)
-                DrawChevron(g, W - 24f, top + RowH / 2f, hover ? Theme.Text : Theme.Muted);
+                Theme.Chevron(g, W - 24f, top + RowH / 2f, hover ? Theme.Text : Theme.Muted, false, 4.5f);
 
             if (index == 1 && _app.Ping.LastPing > 0)
             {
-                using (Font pingFont = Theme.FontPx(9.5f, false))
-                {
-                    Theme.DrawText(g, _app.Ping.LastPing + " мс", pingFont, Theme.Good,
-                        new RectangleF(W - 88, top, 72, RowH), StringAlignment.Far, StringAlignment.Center);
-                }
+                Theme.DrawText(g, _app.Ping.LastPing + " мс", _pingFont, Theme.Good,
+                    new RectangleF(W - 88, top, 72, RowH), StringAlignment.Far, StringAlignment.Center);
             }
         }
 
@@ -244,12 +226,7 @@ namespace VpnZapretTray
                 _strategyMenu = null;
             }
 
-            ContextMenuStrip menu = new ContextMenuStrip();
-            menu.Renderer = new ToolStripProfessionalRenderer(new DarkMenuColors());
-            menu.ShowImageMargin = false;
-            menu.BackColor = Theme.BgSoft;
-            menu.ForeColor = Theme.Text;
-            menu.Font = new Font("Segoe UI", 9.5f);
+            ContextMenuStrip menu = MenuTheme.Create();
 
             ToolStripMenuItem back = new ToolStripMenuItem("←  Назад");
             back.ForeColor = Theme.Text;
@@ -275,7 +252,8 @@ namespace VpnZapretTray
                 foreach (string file in strategies)
                 {
                     string name = Path.GetFileNameWithoutExtension(file);
-                    ToolStripMenuItem item = new ToolStripMenuItem((name == current ? "✓  " : "    ") + name);
+                    ToolStripMenuItem item = new ToolStripMenuItem(
+                        (string.Equals(name, current, StringComparison.OrdinalIgnoreCase) ? "✓  " : "    ") + name);
                     item.ForeColor = Theme.Text;
                     item.Click += delegate { ApplyStrategy(name); };
                     menu.Items.Add(item);
@@ -304,21 +282,8 @@ namespace VpnZapretTray
 
             if (_app.CurrentMode == Mode.Zapret)
                 _app.SetMode(Mode.Zapret);
-        }
-
-        private static void DrawChevron(Graphics g, float cx, float cy, Color color)
-        {
-            using (Pen p = new Pen(color, 1.6f))
-            {
-                p.StartCap = LineCap.Round;
-                p.EndCap = LineCap.Round;
-                g.DrawLines(p, new PointF[]
-                {
-                    new PointF(cx - 3.5f, cy - 5f),
-                    new PointF(cx + 2.5f, cy),
-                    new PointF(cx - 3.5f, cy + 5f)
-                });
-            }
+            else
+                _app.RefreshNow();
         }
 
         private static int HitTest(float x, float y)
@@ -396,22 +361,18 @@ namespace VpnZapretTray
                 if (_mode != Mode.Off) _app.SetMode(Mode.Off);
             }
         }
-    }
 
-    internal class DarkMenuColors : ProfessionalColorTable
-    {
-        public override Color ToolStripDropDownBackground { get { return Theme.BgSoft; } }
-        public override Color ImageMarginGradientBegin { get { return Theme.BgSoft; } }
-        public override Color ImageMarginGradientMiddle { get { return Theme.BgSoft; } }
-        public override Color ImageMarginGradientEnd { get { return Theme.BgSoft; } }
-        public override Color MenuBorder { get { return Theme.Border; } }
-        public override Color MenuItemBorder { get { return Theme.CardHover; } }
-        public override Color MenuItemSelected { get { return Theme.CardHover; } }
-        public override Color MenuItemSelectedGradientBegin { get { return Theme.CardHover; } }
-        public override Color MenuItemSelectedGradientEnd { get { return Theme.CardHover; } }
-        public override Color MenuItemPressedGradientBegin { get { return Theme.CardHover; } }
-        public override Color MenuItemPressedGradientEnd { get { return Theme.CardHover; } }
-        public override Color SeparatorDark { get { return Theme.Border; } }
-        public override Color SeparatorLight { get { return Theme.Border; } }
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _headerFont.Dispose();
+                _rowFont.Dispose();
+                _rowBold.Dispose();
+                _pingFont.Dispose();
+                if (_strategyMenu != null) _strategyMenu.Dispose();
+            }
+            base.Dispose(disposing);
+        }
     }
 }

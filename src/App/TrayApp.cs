@@ -13,9 +13,10 @@ namespace VpnZapretTray
         private readonly PingMonitor _ping;
         private readonly IconFactory _icons;
         private readonly NotifyIcon _notify;
-        private readonly TrayPanel _panel;
-        private readonly SettingsForm _window;
+        private TrayPanel _panel;
+        private MainForm _window;
         private readonly System.Windows.Forms.Timer _timer;
+        private System.Windows.Forms.Timer _reloadTimer;
         private readonly EventWaitHandle _showEvent;
         private readonly Thread _showThread;
         private readonly Mutex _mutex;
@@ -30,6 +31,7 @@ namespace VpnZapretTray
             _mutex = mutex;
 
             _settings = Settings.Load();
+            Ui.TextScale = _settings.TextScale;
             _zapret = new ZapretManager(_settings);
             _happ = new HappManager(_settings);
             _ping = new PingMonitor(_happ);
@@ -39,7 +41,8 @@ namespace VpnZapretTray
 
             _icons = new IconFactory();
             _panel = new TrayPanel(this);
-            _window = new SettingsForm(this);
+            _window = new MainForm(this);
+            ApplyOpacity();
 
             _notify = new NotifyIcon();
             _notify.Text = "VPN / Запрет";
@@ -61,7 +64,7 @@ namespace VpnZapretTray
 
             if (!startHidden && !_settings.StartMinimized)
             {
-                ShowSettings();
+                _window.ShowFromTray();
             }
         }
 
@@ -85,6 +88,11 @@ namespace VpnZapretTray
             get { return _ping; }
         }
 
+        public MainForm Window
+        {
+            get { return _window; }
+        }
+
         public Mode CurrentMode
         {
             get { return _mode; }
@@ -98,6 +106,77 @@ namespace VpnZapretTray
         public void SaveSettings()
         {
             _settings.Save();
+        }
+
+        public void ApplyOpacity()
+        {
+            float value = _settings.WindowOpacity;
+            if (value < 0.75f) value = 0.75f;
+            if (value > 1f) value = 1f;
+
+            try { _window.SetOpacity(value); } catch { }
+            try { _panel.Opacity = value; _panel.RefreshRegion(); } catch { }
+        }
+
+        public void ScheduleUiReload()
+        {
+            if (_exiting) return;
+
+            if (_reloadTimer == null)
+            {
+                _reloadTimer = new System.Windows.Forms.Timer();
+                _reloadTimer.Interval = 80;
+                _reloadTimer.Tick += delegate
+                {
+                    _reloadTimer.Stop();
+                    ReloadForFontScale();
+                };
+            }
+
+            _reloadTimer.Start();
+        }
+
+        /// <summary>
+        /// Пересобирает окна с новым масштабом шрифта. Приложение при этом не перезапускается.
+        /// </summary>
+        private void ReloadForFontScale()
+        {
+            if (_exiting) return;
+
+            Ui.TextScale = _settings.TextScale;
+
+            MainForm oldWindow = _window;
+            TrayPanel oldPanel = _panel;
+
+            bool visible = oldWindow.Visible;
+            bool minimized = oldWindow.WindowState == FormWindowState.Minimized;
+            bool menuOpen = oldWindow.IsMenuOpen;
+            Point location = oldWindow.Location;
+            SheetKind sheet = oldWindow.CurrentSheet;
+
+            _panel = new TrayPanel(this);
+            _window = new MainForm(this);
+            _window.StartPosition = FormStartPosition.Manual;
+            _window.Location = location;
+
+            ApplyOpacity();
+            RefreshState();
+
+            if (visible)
+            {
+                _window.Show();
+
+                if (sheet != SheetKind.None) _window.ShowSheet(sheet);
+                else if (menuOpen) _window.OpenMenu();
+
+                if (minimized) _window.WindowState = FormWindowState.Minimized;
+
+                _window.Activate();
+                _window.BringToFront();
+            }
+
+            try { oldWindow.Dispose(); } catch { }
+            try { oldPanel.Dispose(); } catch { }
         }
 
         public void SetMode(Mode mode)
@@ -267,6 +346,7 @@ namespace VpnZapretTray
             _panel.Hide();
             RefreshState();
             _window.ShowFromTray();
+            _window.ShowSheet(SheetKind.Settings);
         }
 
         private void NotifyMouseUp(object sender, MouseEventArgs e)
@@ -306,6 +386,7 @@ namespace VpnZapretTray
             Log.Info("Выход.");
 
             try { _timer.Stop(); } catch { }
+            try { if (_reloadTimer != null) { _reloadTimer.Stop(); _reloadTimer.Dispose(); } } catch { }
             try { _notify.Visible = false; } catch { }
             try { _showEvent.Close(); } catch { }
 

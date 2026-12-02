@@ -15,11 +15,27 @@ namespace VpnZapretTray
         private const string HappAdvancedSettings =
             @"Software\Happ\OrganizationDefaults\Preferences\AdvancedSettings";
 
+        private const string HappPreferences =
+            @"Software\Happ\OrganizationDefaults\Preferences";
+
         private readonly Settings _settings;
 
         public HappManager(Settings settings)
         {
             _settings = settings;
+        }
+
+        public static string LastServerName()
+        {
+            try
+            {
+                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(HappPreferences))
+                {
+                    if (key == null) return "";
+                    return (key.GetValue("lastServerName") as string) ?? "";
+                }
+            }
+            catch { return ""; }
         }
 
         public string ResolvePath()

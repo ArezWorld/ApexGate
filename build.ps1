@@ -5,11 +5,27 @@ $csc = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 if (-not (Test-Path $csc)) { throw "Не найден csc.exe: $csc" }
 
 $icon = Join-Path $root "app.ico"
-if (-not (Test-Path $icon)) {
-    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "tools\make-icon.ps1")
-}
+$iconGen = Join-Path $root "tools\icongen.exe"
 
-$sources = Get-ChildItem (Join-Path $root "src\*.cs") | ForEach-Object { $_.FullName }
+Write-Host "Генерация иконки..."
+$iconArgs = @(
+    "/nologo",
+    "/target:exe",
+    "/platform:anycpu",
+    "/optimize+",
+    ("/out:" + $iconGen),
+    "/r:System.dll",
+    "/r:System.Drawing.dll",
+    (Join-Path $root "tools\dev\iconmain.cs"),
+    (Join-Path $root "src\UI\Theme.cs"),
+    (Join-Path $root "src\UI\Brand.cs")
+)
+& $csc $iconArgs
+if ($LASTEXITCODE -ne 0) { throw "Ошибка сборки генератора иконки: $LASTEXITCODE" }
+& $iconGen $icon
+if ($LASTEXITCODE -ne 0) { throw "Ошибка генерации иконки: $LASTEXITCODE" }
+
+$sources = Get-ChildItem (Join-Path $root "src") -Recurse -Filter *.cs | ForEach-Object { $_.FullName }
 
 $refs = @(
     "/r:System.dll",
