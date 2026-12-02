@@ -9,7 +9,7 @@ namespace VpnZapretTray
     public class TrayPanel : Form
     {
         private const int W = 280;
-        private const int H = 208;
+        private const int H = 246;
         private const int RowH = 38;
 
         private readonly TrayApp _app;
@@ -149,7 +149,9 @@ namespace VpnZapretTray
 
         private static int RowTop(int index)
         {
-            return index < 3 ? 44 + index * RowH : 162;
+            if (index < 3) return 44 + index * RowH;
+            if (index == 3) return 162;
+            return 204;
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -177,12 +179,14 @@ namespace VpnZapretTray
             {
                 g.DrawLine(sep, 14, 38, W - 14, 38);
                 g.DrawLine(sep, 14, 158, W - 14, 158);
+                g.DrawLine(sep, 14, 200, W - 14, 200);
             }
 
             DrawItem(g, 0, "Запрет", Mode.Zapret, IconKind.Shield);
             DrawItem(g, 1, "Happ", Mode.Vpn, IconKind.Globe);
             DrawItem(g, 2, "Настройки", Mode.Off, IconKind.Gear);
             DrawItem(g, 3, "Выключить", Mode.Off, IconKind.Power);
+            DrawItem(g, 4, "Выход", Mode.Off, IconKind.Close);
         }
 
         private void DrawItem(Graphics g, int index, string text, Mode accentMode, IconKind icon)
@@ -200,9 +204,16 @@ namespace VpnZapretTray
             }
 
             Color color = active ? ModeInfo.Accent(accentMode) : Theme.Text;
+            Color iconColor = active ? color : Theme.Muted;
+
+            if (index == 4)
+            {
+                color = hover ? Theme.Danger : Theme.Text;
+                iconColor = hover ? Theme.Danger : Theme.Muted;
+            }
 
             Icons.Draw(g, icon, new RectangleF(14f, top + (RowH - 16f) / 2f, 16f, 16f),
-                active ? color : Theme.Muted, 1.4f);
+                iconColor, 1.4f);
 
             Font font = active ? _rowBold : _rowFont;
             Theme.DrawText(g, text, font, color,
@@ -290,7 +301,7 @@ namespace VpnZapretTray
         {
             if (x < 6 || x > W - 6) return -1;
 
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 5; i++)
             {
                 int top = RowTop(i);
                 if (y >= top && y < top + RowH) return i;
@@ -356,9 +367,14 @@ namespace VpnZapretTray
             {
                 _app.ShowSettings();
             }
-            else
+            else if (index == 3)
             {
                 if (_mode != Mode.Off) _app.SetMode(Mode.Off);
+            }
+            else
+            {
+                // Выход без изменения режимов: служба zapret и VPN Happ остаются как есть.
+                _app.ExitApplication();
             }
         }
 

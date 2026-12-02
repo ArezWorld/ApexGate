@@ -262,7 +262,7 @@ namespace VpnZapretTray
             {
                 try
                 {
-                    if (_zapret.IsInstalled) _mode = Mode.Zapret;
+                    if (_zapret.IsRunning) _mode = Mode.Zapret;
                     else if (_happ.IsTunnelUp()) _mode = Mode.Vpn;
                     else _mode = Mode.Off;
                 }
@@ -383,7 +383,7 @@ namespace VpnZapretTray
             if (_exiting) return;
             _exiting = true;
 
-            Log.Info("Выход.");
+            Log.Info("Выход (режимы не меняются).");
 
             try { _timer.Stop(); } catch { }
             try { if (_reloadTimer != null) { _reloadTimer.Stop(); _reloadTimer.Dispose(); } } catch { }
