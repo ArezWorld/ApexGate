@@ -11,6 +11,7 @@ namespace VpnZapretTray
     {
         private const string ZapretUrl = "https://github.com/Flowseal/zapret-discord-youtube/releases";
         private const string HappUrl = "https://github.com/Happ-proxy/happ-desktop/releases";
+        private const string V2rayNUrl = "https://github.com/2dust/v2rayN/releases";
 
         private readonly TrayApp _app;
         private readonly MainForm _main;
@@ -21,9 +22,13 @@ namespace VpnZapretTray
         private Label _happPath;
         private Label _happVersion;
         private Label _happStatus;
+        private Label _v2rayPath;
+        private Label _v2rayVersion;
+        private Label _v2rayStatus;
 
         private FlatButton _btnZapretCheck;
         private FlatButton _btnHappCheck;
+        private FlatButton _btnV2rayCheck;
         private readonly ToolTip _tip = new ToolTip();
 
         public ComponentsSheet(TrayApp app, MainForm main)
@@ -65,29 +70,52 @@ namespace VpnZapretTray
             _happPath = AddLabel("", 0, 88, 388, 18, 9.5f, false, Theme.Muted);
             _happStatus = AddLabel("", 0, 106, 388, 16, 9.5f, false, Theme.Muted);
 
-            AddSeparator(126);
+            AddSeparator(122);
+
+            // --- v2rayN ---
+            AddLabel("v2rayN", 0, 126, 90, 20, 11.5f, true, Theme.Text);
+
+            _v2rayVersion = AddLabel("—", 92, 127, 110, 18, 9.5f, false, Theme.Muted);
+
+            FlatButton v2rayBrowse = AddButton("Файл", 204, 126, 84, 24, ButtonStyle.Normal);
+            v2rayBrowse.CenterText = true;
+            v2rayBrowse.Click += delegate { BrowseV2rayN(); };
+
+            _btnV2rayCheck = AddButton("Проверить", 292, 126, 96, 24, ButtonStyle.Normal);
+            _btnV2rayCheck.CenterText = true;
+            _btnV2rayCheck.Click += delegate { CheckV2rayN(); };
+
+            _v2rayPath = AddLabel("", 0, 150, 388, 18, 9.5f, false, Theme.Muted);
+            _v2rayStatus = AddLabel("", 0, 168, 388, 16, 9.5f, false, Theme.Muted);
+
+            AddSeparator(186);
 
             // --- действия ---
-            FlatButton service = AddButton("service.bat", 0, 136, 120, 28, ButtonStyle.Normal);
+            FlatButton service = AddButton("service.bat", 0, 192, 120, 28, ButtonStyle.Normal);
             service.Click += delegate { OpenServiceBat(); };
 
-            FlatButton openHapp = AddButton("Открыть Happ", 128, 136, 130, 28, ButtonStyle.Normal);
+            FlatButton openHapp = AddButton("Открыть Happ", 128, 192, 130, 28, ButtonStyle.Normal);
             openHapp.Click += delegate { OpenHapp(); };
 
-            FlatButton zapretLink = AddButton("Z", 300, 136, 28, 28, ButtonStyle.Normal);
+            FlatButton v2rayLink = AddButton("V", 264, 192, 28, 28, ButtonStyle.Normal);
+            v2rayLink.CenterText = true;
+
+            FlatButton zapretLink = AddButton("Z", 300, 192, 28, 28, ButtonStyle.Normal);
             zapretLink.CenterText = true;
 
-            FlatButton happLink = AddButton("H", 332, 136, 28, 28, ButtonStyle.Normal);
+            FlatButton happLink = AddButton("H", 332, 192, 28, 28, ButtonStyle.Normal);
             happLink.CenterText = true;
 
             zapretLink.Click += delegate { OpenUrl(ZapretUrl); };
             happLink.Click += delegate { OpenUrl(HappUrl); };
+            v2rayLink.Click += delegate { OpenUrl(V2rayNUrl); };
 
             _tip.SetToolTip(service, "Открыть менеджер service.bat");
             _tip.SetToolTip(zapretLink, "Релизы zapret-discord-youtube");
             _tip.SetToolTip(happLink, "Релизы Happ");
+            _tip.SetToolTip(v2rayLink, "Релизы v2rayN");
 
-            AddLabel("Изменения сохраняются сразу.", 0, 176, 388, 18, 9.5f, false, Theme.Muted);
+            AddLabel("Изменения сохраняются сразу.", 0, 226, 388, 18, 9.5f, false, Theme.Muted);
         }
 
         public override void RefreshData()
@@ -100,8 +128,13 @@ namespace VpnZapretTray
                 ? "Путь не задан"
                 : _app.Settings.HappPath;
 
+            _v2rayPath.Text = string.IsNullOrEmpty(_app.Settings.V2rayNPath)
+                ? "Путь не задан"
+                : _app.Settings.V2rayNPath;
+
             _tip.SetToolTip(_zapretPath, _zapretPath.Text);
             _tip.SetToolTip(_happPath, _happPath.Text);
+            _tip.SetToolTip(_v2rayPath, _v2rayPath.Text);
 
             UpdateVersions();
         }
@@ -111,12 +144,16 @@ namespace VpnZapretTray
             string zapretDir = _app.Zapret.Dir;
             string zapret = UpdateChecker.GetZapretInstalled(zapretDir);
             string happ = UpdateChecker.GetHappInstalled(_app.Happ.ResolvePath());
+            string v2ray = UpdateChecker.GetV2rayNInstalled(_app.V2rayN.ResolvePath());
 
             _zapretVersion.Text = zapret.Length > 0 ? "v" + zapret : "не найдена";
             _zapretVersion.ForeColor = zapret.Length > 0 ? Theme.Muted : Theme.Danger;
 
             _happVersion.Text = happ.Length > 0 ? "v" + happ : "не найдена";
             _happVersion.ForeColor = happ.Length > 0 ? Theme.Muted : Theme.Danger;
+
+            _v2rayVersion.Text = v2ray.Length > 0 ? "v" + v2ray : "не найден";
+            _v2rayVersion.ForeColor = v2ray.Length > 0 ? Theme.Muted : Theme.Danger;
 
             if (!_app.Zapret.IsValid)
             {
@@ -138,6 +175,29 @@ namespace VpnZapretTray
             {
                 _happStatus.ForeColor = Theme.Good;
                 _happStatus.Text = "Happ.exe найден";
+            }
+
+            string v2rayPath = _app.V2rayN.ResolvePath();
+
+            if (string.IsNullOrEmpty(v2rayPath) || !File.Exists(v2rayPath))
+            {
+                _v2rayStatus.ForeColor = Theme.Danger;
+                _v2rayStatus.Text = "v2rayN.exe не найден";
+            }
+            else if (_app.V2rayN.IsTunUp())
+            {
+                _v2rayStatus.ForeColor = Theme.Good;
+                _v2rayStatus.Text = "TUN xray_tun · подключён";
+            }
+            else if (_app.V2rayN.IsRunning())
+            {
+                _v2rayStatus.ForeColor = Theme.Muted;
+                _v2rayStatus.Text = "Запущен, TUN не поднят";
+            }
+            else
+            {
+                _v2rayStatus.ForeColor = Theme.Good;
+                _v2rayStatus.Text = "v2rayN.exe найден";
             }
         }
 
@@ -209,6 +269,31 @@ namespace VpnZapretTray
                 _app.RefreshNow();
                 RefreshData();
             }
+        }
+
+        private void BrowseV2rayN()
+        {
+            using (OpenFileDialog dialog = new OpenFileDialog())
+            {
+                dialog.Title = "Выберите v2rayN.exe";
+                dialog.Filter = "v2rayN.exe|v2rayN.exe|Программы (*.exe)|*.exe|Все файлы (*.*)|*.*";
+                dialog.InitialDirectory = SafeDir(_app.Settings.V2rayNPath);
+
+                if (dialog.ShowDialog(FindForm()) != DialogResult.OK) return;
+
+                _app.Settings.V2rayNPath = dialog.FileName;
+                _app.SaveSettings();
+
+                _main.UpdateVersions();
+                _app.RefreshNow();
+                RefreshData();
+            }
+        }
+
+        private void CheckV2rayN()
+        {
+            RefreshData();
+            _main.UpdateVersions();
         }
 
         private static string SafeDir(string path)

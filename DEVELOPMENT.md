@@ -39,6 +39,7 @@ src\
   Core\
     ZapretManager.cs  — служба zapret и разбор стратегий
     HappManager.cs    — управление Happ через deep links
+    V2rayNManager.cs  — запуск/остановка v2rayN, TUN xray_tun, SOCKS 10808, IP
     PingMonitor.cs    — пинг текущего сервера Happ
     UpdateChecker.cs  — проверка версий
     ServiceApi.cs     — WinAPI для служб
