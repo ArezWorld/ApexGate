@@ -38,14 +38,14 @@ namespace VpnZapretTray
         {
             _app = app;
 
-            CardPanel zapret = AddCard("Запрет", 0, 0, 350, 104);
-            _strategy = CardButton(zapret, "—", 12, 36, 326, 32, ButtonStyle.Normal);
+            CardPanel zapret = AddCard("Запрет", 8, 8, 346, 104);
+            _strategy = CardButton(zapret, "—", 12, 36, 322, 32, ButtonStyle.Normal);
             _strategy.ShowChevron = true;
             _strategy.Click += delegate { ShowStrategies(); };
-            _hint = CardLabel(zapret, "", 12, 74, 326, 16, 12f, false, Theme.Muted);
+            _hint = CardLabel(zapret, "", 12, 74, 322, 16, 12f, false, Theme.Muted);
 
-            CardPanel happ = AddCard("Happ", 370, 0, 350, 104);
-            _autoConnect = CardToggle(happ, "Подключать Happ", 12, 36, 326);
+            CardPanel happ = AddCard("Happ", 366, 8, 346, 104);
+            _autoConnect = CardToggle(happ, "Подключать Happ", 12, 36, 322);
             _autoConnect.CheckedChanged += delegate
             {
                 if (_loading) return;
@@ -53,7 +53,7 @@ namespace VpnZapretTray
                 _app.SaveSettings();
             };
 
-            _hideHapp = CardToggle(happ, "Скрыть окно Happ", 12, 70, 326);
+            _hideHapp = CardToggle(happ, "Скрыть окно Happ", 12, 70, 322);
             _hideHapp.CheckedChanged += delegate
             {
                 if (_loading) return;
@@ -61,42 +61,42 @@ namespace VpnZapretTray
                 _app.SaveSettings();
             };
 
-            CardPanel ui = AddCard("Интерфейс", 0, 116, 350, 160);
-            CardLabel(ui, "Шрифт", 12, 34, 140, 18, 12f, false, Theme.Soft);
+            CardPanel ui = AddCard("Интерфейс", 8, 120, 346, 156);
+            CardLabel(ui, "Шрифт", 12, 32, 140, 18, 12f, false, Theme.Soft);
 
-            _scaleSmall = CardButton(ui, "Мелкий", 12, 54, 96, 28, ButtonStyle.Normal);
+            _scaleSmall = CardButton(ui, "Мелкий", 12, 52, 96, 26, ButtonStyle.Normal);
             _scaleSmall.CenterText = true;
             _scaleSmall.Click += delegate { SetTextScale(0.9f); };
 
-            _scaleNormal = CardButton(ui, "Обычный", 114, 54, 96, 28, ButtonStyle.Normal);
+            _scaleNormal = CardButton(ui, "Обычный", 114, 52, 96, 26, ButtonStyle.Normal);
             _scaleNormal.CenterText = true;
             _scaleNormal.Click += delegate { SetTextScale(1.0f); };
 
-            _scaleLarge = CardButton(ui, "Крупный", 216, 54, 96, 28, ButtonStyle.Normal);
+            _scaleLarge = CardButton(ui, "Крупный", 216, 52, 96, 26, ButtonStyle.Normal);
             _scaleLarge.CenterText = true;
             _scaleLarge.Click += delegate { SetTextScale(1.15f); };
 
-            CardLabel(ui, "Прозрачность", 12, 92, 140, 18, 12f, false, Theme.Soft);
+            CardLabel(ui, "Прозрачность", 12, 86, 140, 18, 12f, false, Theme.Soft);
 
-            _opacity100 = CardButton(ui, "100%", 12, 112, 96, 28, ButtonStyle.Normal);
+            _opacity100 = CardButton(ui, "100%", 12, 106, 96, 26, ButtonStyle.Normal);
             _opacity100.CenterText = true;
             _opacity100.Click += delegate { SetOpacity(1f); };
 
-            _opacity95 = CardButton(ui, "95%", 114, 112, 96, 28, ButtonStyle.Normal);
+            _opacity95 = CardButton(ui, "95%", 114, 106, 96, 26, ButtonStyle.Normal);
             _opacity95.CenterText = true;
             _opacity95.Click += delegate { SetOpacity(0.95f); };
 
-            _opacity90 = CardButton(ui, "90%", 216, 112, 96, 28, ButtonStyle.Normal);
+            _opacity90 = CardButton(ui, "90%", 216, 106, 96, 26, ButtonStyle.Normal);
             _opacity90.CenterText = true;
             _opacity90.Click += delegate { SetOpacity(0.90f); };
 
-            _note = CardLabel(ui, "Размер и прозрачность — сразу.", 12, 142, 326, 16, 11f, false, Theme.Muted);
+            _note = CardLabel(ui, "Размер и прозрачность — сразу.", 12, 134, 322, 18, 11f, false, Theme.Muted);
 
-            CardPanel manage = AddCard("Управление", 370, 116, 350, 160);
-            _autoStart = CardToggle(manage, "Автозапуск", 12, 36, 326);
+            CardPanel manage = AddCard("Управление", 366, 120, 346, 156);
+            _autoStart = CardToggle(manage, "Автозапуск", 12, 36, 322);
             _autoStart.CheckedChanged += AutoStartChanged;
 
-            _startMin = CardToggle(manage, "Старт в трее", 12, 72, 326);
+            _startMin = CardToggle(manage, "Старт в трее", 12, 72, 322);
             _startMin.CheckedChanged += delegate
             {
                 if (_loading) return;
@@ -112,12 +112,12 @@ namespace VpnZapretTray
                 _app.NotifyHiddenToTray();
             };
 
-            CardPanel danger = AddCard("Опасные действия", 0, 284, 720, 74);
+            CardPanel danger = AddCard("Опасные действия", 8, 284, 704, 74);
             CardLabel(danger,
                 "Выключает режим или закрывает приложение.",
                 12, 34, 310, 28, 11f, false, Theme.Muted);
 
-            FlatButton off = CardButton(danger, "Выключить всё", 350, 30, 170, 32, ButtonStyle.DangerHover);
+            FlatButton off = CardButton(danger, "Выключить всё", 342, 30, 170, 32, ButtonStyle.DangerHover);
             off.Click += delegate
             {
                 _app.SetMode(Mode.Off);
@@ -125,7 +125,7 @@ namespace VpnZapretTray
                 _note.Text = "Все режимы выключаются…";
             };
 
-            FlatButton exit = CardButton(danger, "Выход", 530, 30, 170, 32, ButtonStyle.DangerHover);
+            FlatButton exit = CardButton(danger, "Выход", 522, 30, 170, 32, ButtonStyle.DangerHover);
             exit.Click += delegate
             {
                 if (MessageBox.Show(FindForm(), "Закрыть приложение?", "ApexGate · VPN / Запрет",
@@ -152,10 +152,11 @@ namespace VpnZapretTray
             Label label = new Label();
             label.Text = text;
             label.Location = new Point(Ui.S(x), Ui.S(y));
-            label.Size = new Size(Ui.S(w), Ui.S(h));
+            label.Size = new Size(Ui.S(w), h);
             label.Font = Theme.FontPx(size, bold);
+            label.Size = new Size(Ui.S(w), Math.Max(Ui.S(h), label.Font.Height + 2));
             label.ForeColor = color;
-            label.BackColor = Theme.Card;
+            label.BackColor = Color.Transparent;
             label.AutoEllipsis = true;
             label.UseMnemonic = false;
             parent.Controls.Add(label);

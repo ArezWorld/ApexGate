@@ -19,7 +19,8 @@ namespace VpnZapretTray
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
                      ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            BackColor = Theme.Card;
+            SetStyle(ControlStyles.SupportsTransparentBackColor, true);
+            BackColor = Color.Transparent;
             ForeColor = Theme.Text;
             Cursor = Cursors.Hand;
             TabStop = true;
@@ -51,9 +52,6 @@ namespace VpnZapretTray
 
             float W = ClientSize.Width / Ui.Scale;
             float H = ClientSize.Height / Ui.Scale;
-
-            using (SolidBrush bg = new SolidBrush(Theme.Card))
-                g.FillRectangle(bg, 0, 0, W, H);
 
             if (_hover)
             {

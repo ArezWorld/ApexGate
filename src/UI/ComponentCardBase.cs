@@ -14,11 +14,14 @@ namespace VpnZapretTray
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
                      ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            BackColor = Theme.Card;
+            SetStyle(ControlStyles.SupportsTransparentBackColor, true);
+            BackColor = Color.Transparent;
         }
 
-        protected override void OnPaint(PaintEventArgs e)
+        protected override void OnPaintBackground(PaintEventArgs e)
         {
+            base.OnPaintBackground(e);
+
             Graphics g = e.Graphics;
             Theme.Prepare(g);
             g.ScaleTransform(Ui.Scale, Ui.Scale);
@@ -36,6 +39,20 @@ namespace VpnZapretTray
             {
                 Theme.FillRound(g, fill, r, Theme.RadiusCard);
             }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            Theme.Prepare(g);
+            g.ScaleTransform(Ui.Scale, Ui.Scale);
+
+            float w = ClientSize.Width / Ui.Scale;
+            float h = ClientSize.Height / Ui.Scale;
+
+            if (w <= 0f || h <= 0f) return;
+
+            RectangleF r = new RectangleF(0.5f, 0.5f, w - 1f, h - 1f);
 
             using (Pen border = new Pen(Theme.GlassBorder, 1f))
                 Theme.DrawRound(g, border, r, Theme.RadiusCard);

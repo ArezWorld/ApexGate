@@ -101,10 +101,11 @@ namespace VpnZapretTray
             Label label = new Label();
             label.Text = text;
             label.Location = new Point(Ui.S(x), Ui.S(y));
-            label.Size = new Size(Ui.S(w), Ui.S(h));
+            label.Size = new Size(Ui.S(w), h);
             label.Font = Theme.FontPx(size, bold);
+            label.Size = new Size(Ui.S(w), Math.Max(Ui.S(h), label.Font.Height + 2));
             label.ForeColor = color;
-            label.BackColor = Theme.Card;
+            label.BackColor = Color.Transparent;
             label.AutoEllipsis = true;
             label.UseMnemonic = false;
             Controls.Add(label);

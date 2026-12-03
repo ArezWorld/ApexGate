@@ -25,9 +25,9 @@ namespace VpnZapretTray
             _app = app;
             _main = main;
 
-            _zapretCard = CreateCard("Запрет", "Выбрать папку", ZapretUrl, 0);
-            _happCard = CreateCard("Happ", "Выбрать файл", HappUrl, 96);
-            _v2rayCard = CreateCard("v2rayN", "Выбрать файл", V2rayNUrl, 192);
+            _zapretCard = CreateCard("Запрет", "Выбрать папку", ZapretUrl, 8);
+            _happCard = CreateCard("Happ", "Выбрать файл", HappUrl, 104);
+            _v2rayCard = CreateCard("v2rayN", "Выбрать файл", V2rayNUrl, 200);
 
             _zapretCard.BrowseClicked += delegate { BrowseZapret(); };
             _zapretCard.CheckClicked += delegate { CheckZapret(); };
@@ -41,20 +41,23 @@ namespace VpnZapretTray
             _v2rayCard.CheckClicked += delegate { CheckV2rayN(); };
             _v2rayCard.RepoClicked += delegate { OpenUrl(V2rayNUrl); };
 
-            FlatButton service = AddButton("service.bat", 0, 288, 150, 32, ButtonStyle.Normal);
+            FlatButton service = AddButton("service.bat", 8, 296, 150, 32, ButtonStyle.Normal);
             service.Click += delegate { OpenServiceBat(); };
 
-            FlatButton openHapp = AddButton("Открыть Happ", 158, 288, 150, 32, ButtonStyle.Normal);
+            FlatButton openHapp = AddButton("Открыть Happ", 164, 296, 150, 32, ButtonStyle.Normal);
             openHapp.Click += delegate { OpenHapp(); };
 
-            AddLabel("Изменения сохраняются сразу.", 0, 328, 720, 18, 12f, false, Theme.Muted);
+            FlatButton openV2ray = AddButton("Открыть v2rayN", 322, 296, 170, 32, ButtonStyle.Normal);
+            openV2ray.Click += delegate { OpenV2rayN(); };
+
+            AddLabel("Изменения сохраняются сразу.", 8, 336, 704, 18, 12f, false, Theme.Muted);
         }
 
         private ComponentCard CreateCard(string title, string browseText, string url, int y)
         {
             ComponentCard card = new ComponentCard(title, browseText, url);
-            card.Location = new Point(0, Ui.S(y));
-            card.Size = new Size(Ui.S(720), Ui.S(88));
+            card.Location = new Point(Ui.S(8), Ui.S(y));
+            card.Size = new Size(Ui.S(704), Ui.S(88));
             Controls.Add(card);
             return card;
         }
@@ -326,6 +329,29 @@ namespace VpnZapretTray
                         BeginInvoke(new Action(delegate()
                         {
                             MessageBox.Show(FindForm(), ex.Message, "Happ",
+                                MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        }));
+                    }
+                    catch { }
+                }
+            });
+
+            thread.IsBackground = true;
+            thread.Start();
+        }
+
+        private void OpenV2rayN()
+        {
+            Thread thread = new Thread(delegate()
+            {
+                try { _app.V2rayN.OpenOnly(); }
+                catch (Exception ex)
+                {
+                    try
+                    {
+                        BeginInvoke(new Action(delegate()
+                        {
+                            MessageBox.Show(FindForm(), ex.Message, "v2rayN",
                                 MessageBoxButtons.OK, MessageBoxIcon.Error);
                         }));
                     }

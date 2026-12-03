@@ -124,6 +124,53 @@ namespace VpnZapretTray
         }
 
         /// <summary>
+        /// Открывает окно v2rayN без переключения режима и без скрытия в трей.
+        /// </summary>
+        public void OpenOnly()
+        {
+            string path = ResolvePath();
+            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+                throw new Exception("Не найден v2rayN.exe. Укажите путь в «Компонентах».");
+
+            if (IsRunning())
+            {
+                ShowRunningWindows();
+                return;
+            }
+
+            Log.Info("v2rayN: открытие приложения: " + path);
+
+            ProcessStartInfo psi = new ProcessStartInfo(path);
+            psi.WorkingDirectory = Path.GetDirectoryName(path);
+            psi.UseShellExecute = true;
+            Process.Start(psi);
+        }
+
+        private static void ShowRunningWindows()
+        {
+            foreach (Process p in Process.GetProcessesByName(ProcessName))
+            {
+                try
+                {
+                    for (int i = 0; i < 20; i++)
+                    {
+                        p.Refresh();
+                        IntPtr handle = p.MainWindowHandle;
+                        if (handle != IntPtr.Zero)
+                        {
+                            Native.ShowWindow(handle, Native.SW_RESTORE);
+                            Native.SetForegroundWindow(handle);
+                            break;
+                        }
+                        Thread.Sleep(150);
+                    }
+                }
+                catch { }
+                finally { p.Dispose(); }
+            }
+        }
+
+        /// <summary>
         /// ApexGate запущен elevated, поэтому дочерний v2rayN тоже получит права администратора
         /// и не отключит TUN. Если v2rayN уже запущен без TUN — перезапускаем его.
         /// </summary>

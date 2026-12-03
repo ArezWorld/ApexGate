@@ -91,7 +91,7 @@ namespace VpnZapretTray
             LayoutContent();
         }
 
-        protected override void OnPaint(PaintEventArgs e)
+        protected override void OnPaintBackground(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
             Theme.Prepare(g);
@@ -115,6 +115,18 @@ namespace VpnZapretTray
                 AuroraBackground.Draw(g, card, _accent, 1.1f, 0.75f);
                 g.ResetClip();
             }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            Theme.Prepare(g);
+            g.ScaleTransform(Ui.Scale, Ui.Scale);
+
+            float W = ClientSize.Width / Ui.Scale;
+            float H = ClientSize.Height / Ui.Scale;
+
+            RectangleF card = new RectangleF(0.5f, 0.5f, W - 1f, H - 1f);
 
             using (Pen border = new Pen(Theme.GlassBorder, 1f))
                 Theme.DrawRound(g, border, card, Theme.RadiusWindow);

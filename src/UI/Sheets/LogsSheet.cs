@@ -24,7 +24,7 @@ namespace VpnZapretTray
         public LogsSheet()
         {
             _path = AddLabel("", 0, 0, 720, 18, 11f, false, Theme.Muted);
-            _path.Font = new Font("Consolas", 10.5f * Ui.TextScale);
+            _path.Font = Theme.MonoPx(14f);
 
             _text = new RichTextBox();
             _text.Location = new Point(Ui.S(0), Ui.S(26));
@@ -32,7 +32,7 @@ namespace VpnZapretTray
             _text.BorderStyle = BorderStyle.None;
             _text.BackColor = Theme.Card;
             _text.ForeColor = Theme.Text;
-            _text.Font = new Font("Consolas", 10.5f * Ui.TextScale);
+            _text.Font = Theme.MonoPx(14f);
             _text.ReadOnly = true;
             _text.WordWrap = true;
             _text.ScrollBars = RichTextBoxScrollBars.None;
