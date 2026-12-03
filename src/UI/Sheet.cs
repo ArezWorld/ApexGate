@@ -63,6 +63,7 @@ namespace VpnZapretTray
 
             LayoutContent();
             Visible = true;
+            _content.Invalidate(true);
             Invalidate();
         }
 
@@ -101,13 +102,17 @@ namespace VpnZapretTray
 
             RectangleF card = new RectangleF(0.5f, 0.5f, W - 1f, H - 1f);
 
-            using (SolidBrush fill = new SolidBrush(Theme.Card))
+            using (LinearGradientBrush fill = new LinearGradientBrush(
+                card, Color.FromArgb(29, 34, 45), Color.FromArgb(20, 24, 32),
+                LinearGradientMode.Vertical))
+            {
                 Theme.FillRound(g, fill, card, Theme.RadiusWindow);
+            }
 
             using (GraphicsPath clip = Theme.Round(card, Theme.RadiusWindow))
             {
                 g.SetClip(clip);
-                AuroraBackground.Draw(g, card, _accent, 1.1f, 0.55f);
+                AuroraBackground.Draw(g, card, _accent, 1.1f, 0.75f);
                 g.ResetClip();
             }
 

@@ -21,7 +21,7 @@ namespace VpnZapretTray
 
         private Mode _mode = Mode.Off;
         private bool _busy;
-        private string _hint = "";
+        private string _error = "";
         private string _serverName = "";
         private ContextMenuStrip _strategyMenu;
         private Point _returnLocation;
@@ -99,11 +99,11 @@ namespace VpnZapretTray
             Activate();
         }
 
-        public void SetState(Mode mode, bool busy, string hint)
+        public void SetState(Mode mode, bool busy, string error)
         {
             _mode = mode;
             _busy = busy;
-            _hint = hint ?? "";
+            _error = error ?? "";
             _serverName = HappManager.LastServerName();
             _tip.SetToolTip(this, HeaderText());
             Invalidate();
@@ -135,7 +135,7 @@ namespace VpnZapretTray
         private string HeaderText()
         {
             if (_busy) return "Переключаю…";
-            if (_hint.Length > 0) return _hint;
+            if (_error.Length > 0) return _error;
 
             if (_mode == Mode.Zapret)
             {
@@ -172,14 +172,23 @@ namespace VpnZapretTray
             using (SolidBrush bg = new SolidBrush(Theme.Bg))
                 g.FillRectangle(bg, 0, 0, W, H);
 
-            using (Pen border = new Pen(Theme.Border))
+            bool hasError = _error.Length > 0;
+
+            using (Pen border = new Pen(hasError ? Theme.Alpha(Theme.Danger, 150) : Theme.Border))
                 g.DrawRectangle(border, 0.5f, 0.5f, W - 1f, H - 1f);
 
-            Brand.Tray(g, _mode, new RectangleF(12f, 12f, 18f, 18f));
+            Brand.Tray(g, _mode, new RectangleF(12f, 12f, 18f, 18f), hasError);
 
-            Color headerColor = _busy
-                ? Theme.Muted
-                : (_hint.Length > 0 ? Theme.Danger : Theme.Text);
+            Color headerColor = hasError
+                ? Theme.Danger
+                : (_busy ? Theme.Muted : Theme.Text);
+
+            if (hasError)
+            {
+                Theme.Glow(g, W - 15f, 19f, 7f, Theme.Danger, 60);
+                using (SolidBrush dot = new SolidBrush(Theme.Danger))
+                    g.FillEllipse(dot, W - 17.5f, 16.5f, 5f, 5f);
+            }
 
             Theme.DrawText(g, HeaderText(), _headerFont, headerColor,
                 new RectangleF(36, 8, W - 50, 22), StringAlignment.Near, StringAlignment.Center);
@@ -252,8 +261,9 @@ namespace VpnZapretTray
 
             if (active)
             {
-                Theme.Glow(g, W - 15f, top + RowH / 2f, 6f, Theme.Good, 60);
-                using (SolidBrush dot = new SolidBrush(Theme.Good))
+                Color dotColor = _error.Length > 0 ? Theme.Danger : Theme.Good;
+                Theme.Glow(g, W - 15f, top + RowH / 2f, 6f, dotColor, 60);
+                using (SolidBrush dot = new SolidBrush(dotColor))
                     g.FillEllipse(dot, W - 17.5f, top + RowH / 2f - 2.5f, 5f, 5f);
             }
         }

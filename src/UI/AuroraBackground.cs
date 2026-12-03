@@ -18,22 +18,31 @@ namespace VpnZapretTray
             float h = bounds.Height;
             float t = phase;
 
-            int glow = (int)(28f * opacity);
+            int glow = (int)(64f * opacity);
 
             Theme.Glow(g,
                 bounds.X + 70f + (float)Math.Sin(t * 0.55f) * 30f,
                 bounds.Y + h * 0.28f + (float)Math.Cos(t * 0.42f) * 12f,
-                150f, Theme.BrandTeal, Math.Max(8, glow));
+                170f, Theme.BrandTeal, Math.Max(12, glow));
 
             Theme.Glow(g,
                 bounds.X + w - 80f + (float)Math.Cos(t * 0.48f) * 38f,
                 bounds.Y + h * 0.52f + (float)Math.Sin(t * 0.61f) * 16f,
-                175f, Theme.BrandViolet, Math.Max(6, glow - 6));
+                200f, Theme.BrandViolet, Math.Max(10, glow - 8));
 
             Theme.Glow(g,
                 bounds.X + w * 0.52f + (float)Math.Sin(t * 0.33f) * 95f,
                 bounds.Y + h * 0.12f + (float)Math.Cos(t * 0.37f) * 8f,
-                190f, accent, Math.Max(6, glow - 10));
+                210f, accent, Math.Max(8, glow - 16));
+
+            using (LinearGradientBrush wash = new LinearGradientBrush(
+                new RectangleF(bounds.X, bounds.Y, w, h * 0.62f),
+                Theme.Alpha(accent, (int)(24f * opacity)),
+                Theme.Alpha(accent, 0),
+                LinearGradientMode.Vertical))
+            {
+                g.FillRectangle(wash, bounds.X, bounds.Y, w, h * 0.62f);
+            }
 
             for (int layer = 0; layer < 3; layer++)
             {
@@ -41,7 +50,7 @@ namespace VpnZapretTray
                               (float)Math.Sin(t * 0.45f + layer * 1.6f) * 4f;
                 float amp = 7f - layer * 1.6f;
                 float ribbonPhase = t * (0.55f + layer * 0.10f) + layer * 1.7f;
-                float thickness = 6f - layer;
+                float thickness = 7f - layer;
 
                 using (GraphicsPath path = RibbonPath(bounds.X, w, baseY, amp, ribbonPhase, thickness))
                 using (LinearGradientBrush brush = new LinearGradientBrush(
@@ -49,12 +58,12 @@ namespace VpnZapretTray
                     new PointF(0f, baseY + thickness + amp * 2f),
                     Theme.Alpha(accent, 0), Theme.Alpha(accent, 0)))
                 {
-                    int alpha = (int)((22 - layer * 4) * opacity);
+                    int alpha = (int)((48 - layer * 10) * opacity);
                     ColorBlend blend = new ColorBlend(3);
                     blend.Colors = new Color[]
                     {
                         Theme.Alpha(accent, 0),
-                        Theme.Alpha(accent, Math.Max(4, alpha)),
+                        Theme.Alpha(accent, Math.Max(6, alpha)),
                         Theme.Alpha(accent, 0)
                     };
                     blend.Positions = new float[] { 0f, 0.5f, 1f };
@@ -64,7 +73,7 @@ namespace VpnZapretTray
             }
 
             float shimmer = (t * 14f) % (w + 160f) - 80f;
-            using (Pen p = new Pen(Theme.Alpha(Color.White, (int)(7f * opacity)), 1f))
+            using (Pen p = new Pen(Theme.Alpha(Color.White, (int)(10f * opacity)), 1f))
                 g.DrawLine(p, bounds.X + shimmer, bounds.Y, bounds.X + shimmer - 60f, bounds.Bottom);
         }
 

@@ -13,6 +13,7 @@ namespace VpnZapretTray
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
                      ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            DoubleBuffered = true;
             BackColor = Theme.Card;
             ForeColor = Theme.Text;
             Font = new Font("Segoe UI", 9f);

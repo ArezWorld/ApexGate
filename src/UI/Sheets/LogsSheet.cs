@@ -30,7 +30,7 @@ namespace VpnZapretTray
             _text.Location = new Point(Ui.S(0), Ui.S(26));
             _text.Size = new Size(Ui.S(700), Ui.S(250));
             _text.BorderStyle = BorderStyle.None;
-            _text.BackColor = Theme.Bg;
+            _text.BackColor = Theme.Card;
             _text.ForeColor = Theme.Text;
             _text.Font = new Font("Consolas", 10.5f * Ui.TextScale);
             _text.ReadOnly = true;
@@ -117,6 +117,8 @@ namespace VpnZapretTray
 
                 _text.SelectionStart = _text.TextLength;
                 _text.ScrollToCaret();
+                _text.Invalidate();
+                _text.Update();
             }
             catch (Exception ex)
             {

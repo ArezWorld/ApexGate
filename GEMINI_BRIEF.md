@@ -25,7 +25,7 @@ Windows-приложение в трее: переключает два режи
 
 ## Текущая архитектура (не ломать)
 
-- `V2rayNManager` управляет только процессом v2rayN: Start/Stop/IsRunning/IsTunUp/WaitReady. TUN — `xray_tun`, SOCKS — `127.0.0.1:10808`, ожидаемый IP — `93.115.27.127` (настраивается в `V2rayNExpectedIp`). Процесс запускается из elevated ApexGate, иначе v2rayN отключает TUN.
+- `V2rayNManager` управляет только процессом v2rayN: Start/Stop/IsRunning/IsTunUp/WaitReady. TUN — `xray_tun`, SOCKS — `127.0.0.1:10808`. Выходной IP только отображается в трее и логах; проверять его соответствие ожидаемому нельзя — профиль и IP выбирает пользователь. Процесс запускается из elevated ApexGate, иначе v2rayN отключает TUN.
 - Режимы взаимоисключающие: Zapret/Happ/v2rayN/Off; при переключении сначала останавливаются старые режимы и ждётся очистка TUN. `LastMode` сохраняется и восстанавливается при `--autostart`.
 - `NavDock : Form` — отдельное top-level окно: `WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE`, `ShowWithoutActivation = true`. Содержимое — ARGB-битмап через `UpdateLayeredWindow` с **явными** `pptDst` и `psize`; альфа премультиплицируется. Дочерних контролов внутри `NavDock` нет: кнопки рисуются в битмап.
 - `NavDock.SetAnchor(shownLocation, panelEdgeScreenY, fromBelow)` и `_slide` 0..1. `Render()` обрезает битмап по линии панели. Пока док выезжает, у окна `WS_EX_TRANSPARENT` (мышь проходит), после — снимается. Не заменять это на `SetWindowRgn` для кружков.
@@ -39,11 +39,11 @@ Windows-приложение в трее: переключает два режи
 
 ## Happ (важно)
 
-- `HappManager.IsTunnelUp()` должен определять реальное подключение по совокупности:
-  - процессы `xray`, `sing-box`, `sing-box-tun`, `tun2proxy`, `xray-tun`, `xraytun`, `happ-tun`, `happtun`, `tun2socks` в папке Happ/FlyFrogLLC;
-  - `LISTEN` на `127.0.0.1:10808` (SOCKS Happ);
-  - живой Wintun/TAP-адаптер со статусом Up и не-APIPA IP.
+- `HappManager.IsTunnelUp()` определяет реальное подключение по совокупности:
+  - `LISTEN` на `127.0.0.1:10808`, владелец процесса — Happ/happd;
+  - живой Wintun/TAP-адаптер `happ-tun` со статусом Up и не-APIPA IP.
 - Не возвращать проверку только по `xray.exe`/`sing-box.exe`: у Happ движок `happd`, а рабочие режимы — tun2proxy/xray-tun.
+- Для TUN нужна служба `HappService` (`happd.exe`). Если она остановлена или отключена, `HappManager` запускает её и при необходимости переводит в ручной запуск.
 - Happ TUN может показывать «подключен», но Wintun остаётся Disconnected — это отдельная проблема Happ/Wintun, не повод ломать детект в приложении.
 
 ## Палитра (Theme.cs)

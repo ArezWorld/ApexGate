@@ -45,12 +45,17 @@ namespace VpnZapretTray
             }
         }
 
-        public static void Tray(Graphics g, Mode mode, RectangleF r)
+        public static void Tray(Graphics g, Mode mode, RectangleF r, bool error = false)
         {
             Color wingCol;
             Color arrowCol;
 
-            if (mode == Mode.Off)
+            if (error)
+            {
+                wingCol = Theme.Danger;
+                arrowCol = Color.White;
+            }
+            else if (mode == Mode.Off)
             {
                 wingCol = Color.FromArgb(115, 124, 144);
                 arrowCol = Color.FromArgb(74, 82, 98);
@@ -83,7 +88,7 @@ namespace VpnZapretTray
                 g.FillPath(ab, crestArrow);
             }
 
-            if (mode == Mode.Off)
+            if (mode == Mode.Off && !error)
             {
                 using (Pen slash = new Pen(Color.FromArgb(230, 245, 248, 255), Math.Max(1.3f, r.Width * 0.085f)))
                 {

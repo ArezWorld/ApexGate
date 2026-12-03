@@ -30,8 +30,12 @@ namespace VpnZapretTray
 
             RectangleF r = new RectangleF(0.5f, 0.5f, w - 1f, h - 1f);
 
-            using (SolidBrush fill = new SolidBrush(Theme.Card))
+            using (LinearGradientBrush fill = new LinearGradientBrush(
+                r, Color.FromArgb(31, 36, 47), Color.FromArgb(23, 27, 36),
+                LinearGradientMode.Vertical))
+            {
                 Theme.FillRound(g, fill, r, Theme.RadiusCard);
+            }
 
             using (Pen border = new Pen(Theme.GlassBorder, 1f))
                 Theme.DrawRound(g, border, r, Theme.RadiusCard);

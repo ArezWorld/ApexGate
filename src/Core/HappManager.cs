@@ -12,15 +12,18 @@ namespace VpnZapretTray
 {
     public class HappManager
     {
-        private const string ConnectUri = "happ://connect_without_ui";
-        private const string DisconnectUri = "happ://disconnect_without_ui";
+        private const string ConnectUri = "happ://connect";
+        private const string DisconnectUri = "happ://disconnect";
         private const string OpenUri = "happ://open";
+        private const string CloseUri = "happ://close";
 
         private const string HappAdvancedSettings =
             @"Software\Happ\OrganizationDefaults\Preferences\AdvancedSettings";
 
         private const string HappPreferences =
             @"Software\Happ\OrganizationDefaults\Preferences";
+
+        private const string HappServiceName = "HappService";
 
         private readonly Settings _settings;
 
@@ -87,43 +90,8 @@ namespace VpnZapretTray
         /// </summary>
         public bool IsTunnelUp()
         {
-            if (HasCoreProcess()) return true;
             if (IsSocksOwnedByHapp()) return true;
             if (HasHappTunnelAdapter()) return true;
-            return false;
-        }
-
-        private bool HasCoreProcess()
-        {
-            string dir = HappDir;
-            string[] names = new string[]
-            {
-                "xray", "sing-box", "sing-box-tun",
-                "tun2proxy", "xray-tun", "xraytun",
-                "happ-tun", "happtun", "tun2socks"
-            };
-
-            foreach (string name in names)
-            {
-                try
-                {
-                    foreach (Process p in Process.GetProcessesByName(name))
-                    {
-                        try
-                        {
-                            string path = null;
-                            try { path = p.MainModule.FileName; } catch { }
-                            if (path == null) continue;
-                            if (dir != null && path.StartsWith(dir, StringComparison.OrdinalIgnoreCase)) return true;
-                            if (path.IndexOf("FlyFrogLLC", StringComparison.OrdinalIgnoreCase) >= 0) return true;
-                            if (path.IndexOf("Happ", StringComparison.OrdinalIgnoreCase) >= 0) return true;
-                        }
-                        finally { p.Dispose(); }
-                    }
-                }
-                catch { }
-            }
-
             return false;
         }
 
@@ -286,35 +254,131 @@ namespace VpnZapretTray
         {
             if (IsTunnelUp()) return;
 
+            EnsureService();
+
             if (!_settings.AutoConnectHapp)
             {
                 if (!IsRunning()) LaunchVisible();
+                else SendToRunning(OpenUri);
                 return;
             }
 
+            if (TryConnect(ConnectUri, _settings.HideHappWindow, 25)) return;
+
+            // Happ мог остаться в старом состоянии после смены режимов — перезапускаем.
+            Log.Warn("Happ: deep link не подключил, перезапуск приложения");
+            CloseRunning();
+            Thread.Sleep(1000);
+
+            if (TryConnect(ConnectUri, false, 25)) return;
+
+            throw new Exception(
+                "Happ не подключился. Откройте Happ, выберите сервер и повторите переключение.");
+        }
+
+        private void EnsureService()
+        {
+            try
+            {
+                string state = RunSc("query " + HappServiceName);
+                if (string.IsNullOrEmpty(state) ||
+                    state.IndexOf("SERVICE_NAME", StringComparison.OrdinalIgnoreCase) < 0)
+                    return;
+
+                if (state.IndexOf("RUNNING", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return;
+
+                Log.Info("Happ: служба " + HappServiceName + " не запущена — запускаю");
+                string start = RunSc("start " + HappServiceName);
+
+                bool disabled = start != null &&
+                    (start.IndexOf("1058", StringComparison.Ordinal) >= 0 ||
+                     start.IndexOf("FAILED", StringComparison.OrdinalIgnoreCase) >= 0);
+
+                if (!disabled) return;
+
+                Log.Warn("Happ: служба отключена — включаю ручной запуск");
+                RunSc("config " + HappServiceName + " start= demand");
+                Thread.Sleep(700);
+                RunSc("start " + HappServiceName);
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("Happ: не удалось проверить службу: " + ex.Message);
+            }
+        }
+
+        private static string RunSc(string arguments)
+        {
+            try
+            {
+                ProcessStartInfo psi = new ProcessStartInfo("sc.exe", arguments);
+                psi.UseShellExecute = false;
+                psi.CreateNoWindow = true;
+                psi.RedirectStandardOutput = true;
+                psi.RedirectStandardError = true;
+
+                using (Process process = Process.Start(psi))
+                {
+                    if (process == null) return null;
+
+                    string output = process.StandardOutput.ReadToEnd();
+                    string error = process.StandardError.ReadToEnd();
+
+                    if (!process.WaitForExit(8000))
+                    {
+                        try { process.Kill(); } catch { }
+                        return output;
+                    }
+
+                    return output + error;
+                }
+            }
+            catch { return null; }
+        }
+
+        private bool TryConnect(string uri, bool hidden, int timeoutSeconds)
+        {
             bool sent;
 
             if (IsRunning())
-            {
-                sent = SendToRunning(ConnectUri);
-            }
+                sent = SendToRunning(uri);
             else
-            {
-                sent = StartWithUri(ConnectUri, _settings.HideHappWindow);
-            }
+                sent = StartWithUri(uri, hidden);
 
-            if (!sent)
-                throw new Exception("Не удалось отправить команду подключения в Happ. Проверьте путь к Happ.exe в настройках.");
+            if (!sent) return false;
 
-            for (int i = 0; i < 60; i++)
+            for (int i = 0; i < timeoutSeconds * 2; i++)
             {
-                if (IsTunnelUp()) return;
+                if (IsTunnelUp()) return true;
                 Thread.Sleep(500);
             }
 
-            throw new Exception(
-                "Happ не подключился. Подтвердите подключение в окне Happ (должен появиться запрос) " +
-                "и попробуйте снова.");
+            return false;
+        }
+
+        private void CloseRunning()
+        {
+            if (!IsRunning()) return;
+
+            SendToRunning(CloseUri);
+
+            for (int i = 0; i < 20; i++)
+            {
+                if (!IsRunning()) return;
+                Thread.Sleep(250);
+            }
+
+            foreach (Process p in Process.GetProcessesByName("Happ"))
+            {
+                try
+                {
+                    p.Kill();
+                    p.WaitForExit(2000);
+                }
+                catch { }
+                finally { p.Dispose(); }
+            }
         }
 
         /// <summary>
@@ -387,7 +451,7 @@ namespace VpnZapretTray
                     }
 
                     // Даём single-instance-серверу Happ подняться, затем отправляем deep link.
-                    Thread.Sleep(1500);
+                    Thread.Sleep(2500);
                     return SendToRunning(uri);
                 }
 

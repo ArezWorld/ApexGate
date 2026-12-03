@@ -298,19 +298,13 @@ namespace VpnZapretTray
             string ip = GetExitIp();
             _lastExitIp = ip ?? "";
 
-            string expected = (_settings.V2rayNExpectedIp ?? "").Trim();
-
             if (ip == null)
             {
-                Log.Warn("v2rayN: не удалось проверить выходной IP");
+                Log.Warn("v2rayN: не удалось проверить выходной IP — подключение продолжает работать");
                 return;
             }
 
-            if (expected.Length > 0 && !string.Equals(ip, expected, StringComparison.OrdinalIgnoreCase))
-            {
-                throw new Exception("v2rayN подключён, но выходной IP " + ip +
-                    ", ожидался " + expected + ". Проверьте активный профиль.");
-            }
+            Log.Info("v2rayN: выходной IP " + ip);
         }
 
         public string GetExitIp()

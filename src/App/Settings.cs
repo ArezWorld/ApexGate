@@ -10,7 +10,6 @@ namespace VpnZapretTray
         public string Strategy = "";
         public string HappPath = "";
         public string V2rayNPath = "";
-        public string V2rayNExpectedIp = "93.115.27.127";
         public int LastMode = 0;
         public bool AutoConnectHapp = true;
         public bool StartMinimized = false;
@@ -83,7 +82,6 @@ namespace VpnZapretTray
                         else if (key.Equals("Strategy", StringComparison.OrdinalIgnoreCase)) s.Strategy = val;
                         else if (key.Equals("HappPath", StringComparison.OrdinalIgnoreCase)) s.HappPath = val;
                         else if (key.Equals("V2rayNPath", StringComparison.OrdinalIgnoreCase)) s.V2rayNPath = val;
-                        else if (key.Equals("V2rayNExpectedIp", StringComparison.OrdinalIgnoreCase)) s.V2rayNExpectedIp = val;
                         else if (key.Equals("LastMode", StringComparison.OrdinalIgnoreCase))
                         {
                             int mode;
@@ -118,7 +116,6 @@ namespace VpnZapretTray
             if (string.IsNullOrEmpty(s.ZapretPath)) s.ZapretPath = Detect.ZapretDir();
             if (string.IsNullOrEmpty(s.HappPath)) s.HappPath = Detect.HappExe();
             if (string.IsNullOrEmpty(s.V2rayNPath)) s.V2rayNPath = Detect.V2rayNExe();
-            if (string.IsNullOrEmpty(s.V2rayNExpectedIp)) s.V2rayNExpectedIp = "93.115.27.127";
 
             return s;
         }
@@ -134,7 +131,6 @@ namespace VpnZapretTray
                     w.WriteLine("Strategy=" + Strategy);
                     w.WriteLine("HappPath=" + HappPath);
                     w.WriteLine("V2rayNPath=" + V2rayNPath);
-                    w.WriteLine("V2rayNExpectedIp=" + V2rayNExpectedIp);
                     w.WriteLine("LastMode=" + LastMode);
                     w.WriteLine("AutoConnectHapp=" + (AutoConnectHapp ? "1" : "0"));
                     w.WriteLine("StartMinimized=" + (StartMinimized ? "1" : "0"));

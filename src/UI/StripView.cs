@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Reflection;
 using System.Windows.Forms;
 
@@ -14,14 +15,14 @@ namespace VpnZapretTray
         private const int W = 800;
         private const int H = 128;
 
-        private const int ModeX = 196;
-        private const int ModeY = 16;
-        private const int ModeW = 115;
-        private const int ModeH = 64;
+        private const int ModeX = 190;
+        private const int ModeY = 12;
+        private const int ModeW = 120;
+        private const int ModeH = 72;
         private const int ModeGap = 8;
 
-        private readonly Font _titleFont = Theme.FontPx(20f, true);
-        private readonly Font _subFont = Theme.FontPx(12f, false);
+        private readonly Font _titleFont = Theme.FontPx(22f, true);
+        private readonly Font _subFont = Theme.FontPx(12.5f, false);
         private readonly Font _modeFont = Theme.FontPx(14f, true);
         private readonly Font _captionFont = Theme.FontPx(11.5f, false);
         private readonly Font _footerFont = Theme.FontPx(12f, false);
@@ -163,6 +164,14 @@ namespace VpnZapretTray
             using (SolidBrush bg = new SolidBrush(Theme.Bg))
                 g.FillRectangle(bg, 0f, 0f, width, height);
 
+            using (LinearGradientBrush depth = new LinearGradientBrush(
+                new RectangleF(0f, 0f, width, height),
+                Color.FromArgb(23, 28, 40), Color.FromArgb(13, 16, 23),
+                LinearGradientMode.Vertical))
+            {
+                g.FillRectangle(depth, 0f, 0f, width, height);
+            }
+
             DrawBackground(g, width, height);
             DrawBrand(g);
             DrawModes(g);
@@ -177,6 +186,14 @@ namespace VpnZapretTray
             using (Pen shine = new Pen(Theme.GlassHighlight, 1f))
                 g.DrawLine(shine, 20f, 1.5f, width - 20f, 1.5f);
 
+            using (LinearGradientBrush edge = new LinearGradientBrush(
+                new RectangleF(12f, 0f, width - 24f, 2f),
+                Theme.Alpha(Theme.BrandTeal, 150), Theme.Alpha(Theme.BrandViolet, 110),
+                LinearGradientMode.Horizontal))
+            {
+                g.FillRectangle(edge, 12f, 0.5f, width - 24f, 1.2f);
+            }
+
             using (Pen bottom = new Pen(Theme.Divider, 1f))
                 g.DrawLine(bottom, 0f, height - 0.5f, width, height - 0.5f);
         }
@@ -184,19 +201,19 @@ namespace VpnZapretTray
         private void DrawBackground(Graphics g, float width, float height)
         {
             AuroraBackground.Draw(g, new RectangleF(0f, 0f, width, height),
-                _auroraAccent, _phase, 0.95f);
+                _auroraAccent, _phase, 1f);
         }
 
         private void DrawBrand(Graphics g)
         {
             float pulse = (float)((Math.Sin(_phase * 1.7) + 1.0) / 2.0);
 
-            Theme.Glow(g, 37f, 43f, 29f + pulse * 5f, Theme.BrandTeal, 26 + (int)(pulse * 14f));
+            Theme.Glow(g, 38f, 43f, 33f + pulse * 5f, Theme.BrandTeal, 36 + (int)(pulse * 16f));
 
-            Brand.Mark(g, new RectangleF(20f, 26f, 34f, 34f));
+            Brand.Mark(g, new RectangleF(18f, 24f, 38f, 38f));
 
             Theme.DrawText(g, "ApexGate", _titleFont, Theme.Text,
-                new RectangleF(64f, 14f, 128f, 26f), StringAlignment.Near, StringAlignment.Center);
+                new RectangleF(64f, 12f, 140f, 28f), StringAlignment.Near, StringAlignment.Center);
 
             string status;
             if (_busy) status = "переключаю…";
@@ -207,8 +224,8 @@ namespace VpnZapretTray
             else status = "выключено";
 
             Theme.DrawText(g, "v" + _version + " · " + status, _subFont,
-                _error.Length > 0 ? Theme.Danger : Theme.Muted,
-                new RectangleF(64f, 42f, 128f, 16f), StringAlignment.Near, StringAlignment.Center);
+                _error.Length > 0 ? Theme.Danger : Theme.Soft,
+                new RectangleF(64f, 42f, 140f, 16f), StringAlignment.Near, StringAlignment.Center);
         }
 
         private void DrawModes(Graphics g)

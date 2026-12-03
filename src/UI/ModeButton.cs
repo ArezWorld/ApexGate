@@ -40,7 +40,7 @@ namespace VpnZapretTray
             bool isOff = _mode == Mode.Off;
             Color accent = ModeInfo.Accent(_mode);
 
-            float lift = Math.Max(Hover * 1.0f, Select * 0.6f);
+            float lift = Math.Max(Hover * 2.0f, Select * 1.0f);
             RectangleF rect = new RectangleF(
                 baseRect.X, baseRect.Y - lift, baseRect.Width, baseRect.Height);
 
@@ -50,72 +50,95 @@ namespace VpnZapretTray
 
                 using (LinearGradientBrush fill = new LinearGradientBrush(
                     new PointF(0, rect.Top), new PointF(0, rect.Bottom),
-                    Theme.Alpha(accent, 30 + (int)(Hover * 8f)), Theme.Alpha(accent, 10)))
+                    Theme.Alpha(accent, 72 + (int)(Hover * 12f)), Theme.Alpha(accent, 22)))
                 {
                     Theme.FillRound(g, fill, rect, Theme.RadiusCard);
                 }
 
-                using (Pen border = new Pen(Theme.Alpha(accent, 140 + (int)(pulse * 50f)), 1.5f))
+                using (Pen border = new Pen(Theme.Alpha(accent, 180 + (int)(pulse * 45f)), 1.6f))
                     Theme.DrawRound(g, border, rect, Theme.RadiusCard);
 
                 Theme.Glow(g, rect.X + rect.Width / 2f, rect.Y + rect.Height / 2f,
-                    rect.Width * 0.38f, accent, 24 + (int)(pulse * 16f));
+                    rect.Width * 0.46f, accent, 34 + (int)(pulse * 20f));
 
                 DrawSheen(g, rect, accent, phase);
             }
-            else if (active)
+            else
             {
+                Color top = Theme.Blend(Theme.Card, Theme.CardHover, 0.18f + Hover * 0.55f);
+                Color bottom = Theme.Blend(Theme.Card, Theme.Bg, 0.30f);
+
                 using (LinearGradientBrush fill = new LinearGradientBrush(
-                    new PointF(0, rect.Top), new PointF(0, rect.Bottom),
-                    Theme.Alpha(accent, 36 + (int)(Hover * 10f)), Theme.Alpha(accent, 12)))
+                    new PointF(0, rect.Top), new PointF(0, rect.Bottom), top, bottom))
                 {
                     Theme.FillRound(g, fill, rect, Theme.RadiusCard);
                 }
 
-                using (Pen border = new Pen(Theme.Alpha(accent, 110), 1.2f))
-                    Theme.DrawRound(g, border, rect, Theme.RadiusCard);
-            }
-            else
-            {
-                Color cardFill = Theme.Blend(Theme.Card, Theme.CardHover, Hover);
-                using (SolidBrush fill = new SolidBrush(cardFill))
-                    Theme.FillRound(g, fill, rect, Theme.RadiusCard);
+                if (Hover > 0.01f)
+                {
+                    using (SolidBrush tint = new SolidBrush(Theme.Alpha(accent, (int)(18f * Hover))))
+                        Theme.FillRound(g, tint, rect, Theme.RadiusCard);
+                }
 
-                Color cardBorder = Theme.Blend(Theme.BorderSoft, Theme.Alpha(accent, 95), Hover);
+                Color cardBorder = Theme.Blend(Theme.BorderSoft, Theme.Alpha(accent, 110), Hover);
                 using (Pen border = new Pen(cardBorder, 1f))
                     Theme.DrawRound(g, border, rect, Theme.RadiusCard);
             }
 
+            // Верхний стеклянный блик.
+            using (Pen shine = new Pen(Theme.Alpha(Color.White, active ? 34 : 18), 1f))
+                g.DrawLine(shine, rect.X + 10f, rect.Y + 1.5f, rect.Right - 10f, rect.Y + 1.5f);
+
+            // Плитка иконки — визуальный якорь режима.
+            RectangleF tile = new RectangleF(rect.X + 12f, rect.Y + 20f, 30f, 30f);
+            using (SolidBrush tileFill = new SolidBrush(Theme.Alpha(accent,
+                active ? 58 : (int)(10f + 14f * Hover))))
+                Theme.FillRound(g, tileFill, tile, Theme.RadiusSmall);
+
+            using (Pen tileBorder = new Pen(Theme.Alpha(accent,
+                active ? 130 : (int)(28f + 55f * Hover)), 1f))
+                Theme.DrawRound(g, tileBorder, tile, Theme.RadiusSmall);
+
             Color iconColor;
             if (busy) iconColor = Theme.Dim;
             else if (active) iconColor = accent;
-            else if (isOff) iconColor = Theme.Blend(Theme.Muted, Theme.Text, Hover);
-            else iconColor = Theme.Blend(Theme.Alpha(accent, 215), Theme.Text, Hover);
+            else iconColor = Theme.Blend(Theme.Muted, accent, Hover);
 
             Icons.Draw(g, Icons.ForMode(_mode),
-                new RectangleF(rect.X + 14f, rect.Y + 21f, 22f, 22f), iconColor, 1.45f);
+                new RectangleF(tile.X + 5f, tile.Y + 5f, 20f, 20f), iconColor, 1.5f);
 
-            Theme.DrawText(g, Label(_mode), titleFont, busy ? Theme.Dim : Theme.Text,
-                new RectangleF(rect.X + 44f, rect.Y + 8f, 64f, 20f),
+            Color titleColor = busy ? Theme.Dim : (active ? Theme.Text : Theme.Blend(Theme.Soft, Theme.Text, Hover));
+            Color captionColor = active ? Theme.Alpha(accent, 235) : Theme.Muted;
+
+            Theme.DrawText(g, Label(_mode), titleFont, titleColor,
+                new RectangleF(rect.X + 50f, rect.Y + 9f, rect.Width - 58f, 20f),
                 StringAlignment.Near, StringAlignment.Center);
 
-            Theme.DrawText(g, Caption(_mode), captionFont,
-                active ? Theme.Alpha(accent, 220) : Theme.Muted,
-                new RectangleF(rect.X + 44f, rect.Y + 29f, 64f, 16f),
+            Theme.DrawText(g, Caption(_mode), captionFont, captionColor,
+                new RectangleF(rect.X + 50f, rect.Y + 29f, rect.Width - 58f, 16f),
                 StringAlignment.Near, StringAlignment.Center);
 
-            float dotX = rect.X + rect.Width - 10f;
-            float dotY = rect.Y + rect.Height - 10f;
+            // Акцентная полоса внизу активной карточки.
+            if (active)
+            {
+                RectangleF bar = new RectangleF(rect.X + 12f, rect.Bottom - 9f,
+                    rect.Width - 24f, 2f);
+                using (SolidBrush barBrush = new SolidBrush(Theme.Alpha(accent, 210)))
+                    Theme.FillRound(g, barBrush, bar, 1f);
+            }
+
+            float dotX = rect.X + rect.Width - 11f;
+            float dotY = rect.Y + 11f;
 
             if (working)
             {
-                Theme.Glow(g, dotX, dotY, 6f, Theme.Good, 60);
+                Theme.Glow(g, dotX, dotY, 7f, Theme.Good, 75);
                 using (SolidBrush dot = new SolidBrush(Theme.Good))
                     g.FillEllipse(dot, dotX - 2.5f, dotY - 2.5f, 5f, 5f);
             }
             else
             {
-                using (SolidBrush dot = new SolidBrush(active ? Theme.Alpha(accent, 150) : Theme.Border))
+                using (SolidBrush dot = new SolidBrush(active ? Theme.Alpha(accent, 160) : Theme.Border))
                     g.FillEllipse(dot, dotX - 2.1f, dotY - 2.1f, 4.2f, 4.2f);
             }
         }

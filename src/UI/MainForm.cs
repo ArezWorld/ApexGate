@@ -426,6 +426,8 @@ namespace VpnZapretTray
 
             _sheetAnim.Stop();
             _sheetAnimating = false;
+            _sheet.Invalidate(true);
+            _sheet.Update();
 
             if (_sheetClosing)
             {
