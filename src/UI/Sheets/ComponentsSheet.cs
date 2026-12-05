@@ -124,7 +124,8 @@ namespace VpnZapretTray
             {
                 string name = Path.GetFileName(path);
                 dir = Path.GetDirectoryName(path);
-                if (name.Equals("winws.exe", StringComparison.OrdinalIgnoreCase))
+                if (name.Equals("winws.exe", StringComparison.OrdinalIgnoreCase) ||
+                    name.Equals("winws2.exe", StringComparison.OrdinalIgnoreCase))
                     dir = Path.GetDirectoryName(dir);
                 else if (name.EndsWith(".bat", StringComparison.OrdinalIgnoreCase) &&
                          !name.StartsWith("service", StringComparison.OrdinalIgnoreCase))

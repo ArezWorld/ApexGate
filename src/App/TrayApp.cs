@@ -342,6 +342,9 @@ namespace VpnZapretTray
                         _settings.LastMode = (int)_mode;
                         _settings.Save();
                     }
+
+                    if (_mode == Mode.Zapret && _zapret.SyncStrategyFromService())
+                        _settings.Save();
                 }
                 catch (Exception ex)
                 {

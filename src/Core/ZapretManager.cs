@@ -31,7 +31,8 @@ namespace VpnZapretTray
                 {
                     string trimmed = p.TrimEnd('\\');
                     if (string.Equals(Path.GetFileName(trimmed), "bin", StringComparison.OrdinalIgnoreCase) &&
-                        File.Exists(Path.Combine(trimmed, "winws.exe")))
+                        (File.Exists(Path.Combine(trimmed, "winws.exe")) ||
+                         File.Exists(Path.Combine(trimmed, "winws2.exe"))))
                     {
                         return Path.GetDirectoryName(trimmed);
                     }
@@ -42,7 +43,7 @@ namespace VpnZapretTray
                 {
                     string name = Path.GetFileName(p).ToLowerInvariant();
                     string dir = Path.GetDirectoryName(p);
-                    if (name == "winws.exe")
+                    if (name == "winws.exe" || name == "winws2.exe")
                     {
                         dir = Path.GetDirectoryName(dir);
                     }
@@ -69,8 +70,47 @@ namespace VpnZapretTray
             {
                 string dir = Dir;
                 if (dir == null) return null;
-                return Path.Combine(Path.Combine(dir, "bin"), "winws.exe");
+
+                string bin = Path.Combine(dir, "bin");
+                string winws2 = Path.Combine(bin, "winws2.exe");
+                if (File.Exists(winws2)) return winws2;
+
+                return Path.Combine(bin, "winws.exe");
             }
+        }
+
+        public string Winws2Path
+        {
+            get
+            {
+                string dir = Dir;
+                if (dir == null) return null;
+                return Path.Combine(Path.Combine(dir, "bin"), "winws2.exe");
+            }
+        }
+
+        private string ResolveWinwsFor(string strategyFile)
+        {
+            try
+            {
+                if (strategyFile != null && File.Exists(strategyFile))
+                {
+                    string text = File.ReadAllText(strategyFile);
+                    string winws2 = Winws2Path;
+
+                    if (text.IndexOf("winws2.exe", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                        !string.IsNullOrEmpty(winws2) && File.Exists(winws2))
+                        return winws2;
+
+                    string winws = Path.Combine(Path.Combine(Dir ?? "", "bin"), "winws.exe");
+                    if (text.IndexOf("winws.exe", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                        File.Exists(winws))
+                        return winws;
+                }
+            }
+            catch { }
+
+            return WinwsPath;
         }
 
         public bool IsInstalled
@@ -165,6 +205,35 @@ namespace VpnZapretTray
             catch { return null; }
         }
 
+        /// <summary>
+        /// Забирает стратегию, выбранную во внешней программе zapret (service.bat),
+        /// и обновляет настройку ApexGate, если она отличается.
+        /// </summary>
+        public bool SyncStrategyFromService()
+        {
+            string dir = Dir;
+            if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return false;
+
+            string installed = ReadInstalledStrategy();
+            if (string.IsNullOrEmpty(installed)) return false;
+
+            installed = installed.Trim().Trim('"');
+            string candidate = installed.EndsWith(".bat", StringComparison.OrdinalIgnoreCase)
+                ? installed
+                : installed + ".bat";
+
+            string path = Path.Combine(dir, Path.GetFileName(candidate));
+            if (!File.Exists(path)) return false;
+
+            string current = Path.GetFileName(_settings.Strategy ?? "");
+            string next = Path.GetFileName(path);
+            if (string.Equals(current, next, StringComparison.OrdinalIgnoreCase)) return false;
+
+            _settings.Strategy = next;
+            Log.Info("zapret: стратегия изменена извне — " + next);
+            return true;
+        }
+
         public static string DefaultStrategy(string dir)
         {
             if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return "";
@@ -206,12 +275,16 @@ namespace VpnZapretTray
             string dir = Dir;
             if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir))
                 throw new Exception("Папка запрета не найдена. Укажите путь в настройках.");
-            if (!File.Exists(WinwsPath))
-                throw new Exception("Не найден winws.exe по пути:\n" + WinwsPath + "\nУкажите папку zapret в настройках.");
+            if (string.IsNullOrEmpty(WinwsPath) || !File.Exists(WinwsPath))
+                throw new Exception("Не найден winws.exe/winws2.exe по пути:\n" + WinwsPath + "\nУкажите папку zapret в настройках.");
 
             string strategyFile = ResolveStrategy();
             if (strategyFile == null)
                 throw new Exception("Не выбрана стратегия запрета. Выберите её в настройках.");
+
+            string winwsPath = ResolveWinwsFor(strategyFile);
+            if (string.IsNullOrEmpty(winwsPath) || !File.Exists(winwsPath))
+                throw new Exception("Не найден исполняемый файл zapret для выбранной стратегии:\n" + winwsPath);
 
             string args = BuildArgs(strategyFile, dir);
             Log.Info("Включение запрета. Стратегия: " + Path.GetFileName(strategyFile));
@@ -220,7 +293,7 @@ namespace VpnZapretTray
             Disable();
             EnableTcpTimestamps();
 
-            string binPath = Quote(WinwsPath);
+            string binPath = Quote(winwsPath);
             if (!string.IsNullOrEmpty(args)) binPath += " " + args;
 
             ServiceApi.Create(ServiceName, "zapret", binPath, "Zapret DPI bypass software");
@@ -266,6 +339,7 @@ namespace VpnZapretTray
             catch (Exception ex) { Log.Warn("Удаление службы zapret: " + ex.Message); }
 
             KillProcesses("winws");
+            KillProcesses("winws2");
 
             System.Threading.Thread.Sleep(500);
 
@@ -276,6 +350,7 @@ namespace VpnZapretTray
             catch (Exception ex) { Log.Warn("Удаление службы WinDivert14: " + ex.Message); }
 
             KillProcesses("winws");
+            KillProcesses("winws2");
         }
 
         public string GetStatusText()
@@ -328,45 +403,67 @@ namespace VpnZapretTray
             string text = File.ReadAllText(batPath);
 
             string[] raw = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
-            List<string> logical = new List<string>();
-            StringBuilder current = new StringBuilder();
-
-            foreach (string line in raw)
-            {
-                string t = line.TrimEnd();
-                if (t.EndsWith("^"))
-                {
-                    current.Append(t.Substring(0, t.Length - 1));
-                    current.Append(' ');
-                }
-                else
-                {
-                    current.Append(t);
-                    logical.Add(current.ToString());
-                    current.Length = 0;
-                }
-            }
-            if (current.Length > 0) logical.Add(current.ToString());
 
             string tail = null;
-            foreach (string line in logical)
+            int start = -1;
+
+            for (int i = 0; i < raw.Length; i++)
             {
-                int i = line.IndexOf("winws.exe", StringComparison.OrdinalIgnoreCase);
-                if (i >= 0)
+                if (raw[i].IndexOf("winws2.exe", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    raw[i].IndexOf("winws.exe", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
-                    int end = i + "winws.exe".Length;
-                    // В .bat путь записан как "%BIN%winws.exe" — закрывающую кавычку тоже убираем.
-                    if (end < line.Length && line[end] == '"') end++;
-                    tail = line.Substring(end);
+                    start = i;
                     break;
                 }
             }
 
+            if (start >= 0)
+            {
+                StringBuilder command = new StringBuilder();
+                bool continued = true;
+
+                for (int i = start; i < raw.Length && continued; i++)
+                {
+                    string t = raw[i].TrimEnd();
+                    if (t.Length == 0) continue;
+
+                    bool caret = t.EndsWith("^");
+                    if (caret) t = t.Substring(0, t.Length - 1).TrimEnd();
+
+                    if (command.Length > 0) command.Append(' ');
+                    command.Append(t);
+                    continued = caret;
+                }
+
+                string line = command.ToString();
+                string exeName = null;
+                int exeIndex = -1;
+
+                foreach (string candidate in new string[] { "winws2.exe", "winws.exe" })
+                {
+                    int at = line.IndexOf(candidate, StringComparison.OrdinalIgnoreCase);
+                    if (at >= 0 && (exeIndex < 0 || at < exeIndex))
+                    {
+                        exeIndex = at;
+                        exeName = candidate;
+                    }
+                }
+
+                if (exeIndex >= 0)
+                {
+                    int end = exeIndex + exeName.Length;
+                    // В .bat путь записан как "%BIN%winws.exe" — закрывающую кавычку тоже убираем.
+                    if (end < line.Length && line[end] == '"') end++;
+                    tail = line.Substring(end);
+                }
+            }
+
             if (tail == null)
-                throw new Exception("В файле стратегии не найдена команда запуска winws.exe: " + Path.GetFileName(batPath));
+                throw new Exception("В файле стратегии не найдена команда запуска winws.exe/winws2.exe: " + Path.GetFileName(batPath));
 
             tail = Replace(tail, "%BIN%", Path.Combine(dir, "bin") + "\\");
             tail = Replace(tail, "%LISTS%", Path.Combine(dir, "lists") + "\\");
+            tail = Replace(tail, "%LUA%", Path.Combine(dir, "lua") + "\\");
             tail = Replace(tail, "%~dp0", dir + "\\");
 
             string gameTcp;
