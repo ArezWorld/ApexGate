@@ -166,7 +166,7 @@ namespace VpnZapretTray
                 ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
 
                 HttpWebRequest request = (HttpWebRequest)WebRequest.Create(url);
-                request.UserAgent = "ApexGate/1.9.2";
+                request.UserAgent = "ApexGate/1.9.3";
                 request.Timeout = 10000;
                 request.ReadWriteTimeout = 10000;
                 request.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
