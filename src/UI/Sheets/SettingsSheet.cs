@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Threading;
 using System.Windows.Forms;
 
 namespace VpnZapretTray
@@ -11,8 +12,11 @@ namespace VpnZapretTray
         private readonly TrayApp _app;
 
         private FlatButton _strategy;
+        private FlatButton _auto;
         private Label _hint;
         private Label _note;
+        private CancellationTokenSource _autoCts;
+        private bool _autoRunning;
         private Toggle _autoConnect;
         private Toggle _hideHapp;
         private Toggle _autoStart;
@@ -39,10 +43,14 @@ namespace VpnZapretTray
             _app = app;
 
             CardPanel zapret = AddCard("Запрет", 8, 8, 346, 104);
-            _strategy = CardButton(zapret, "—", 12, 36, 322, 32, ButtonStyle.Normal);
+            _strategy = CardButton(zapret, "—", 12, 36, 206, 32, ButtonStyle.Normal);
             _strategy.ShowChevron = true;
             _strategy.Click += delegate { ShowStrategies(); };
             _hint = CardLabel(zapret, "", 12, 74, 322, 16, 12f, false, Theme.Muted);
+
+            _auto = CardButton(zapret, "Подбор", 226, 36, 108, 32, ButtonStyle.Normal);
+            _auto.Click += delegate { AutoSelect(); };
+            _tip.SetToolTip(_auto, "Автоматически выбрать самую быструю стратегию zapret");
 
             CardPanel happ = AddCard("Happ", 366, 8, 346, 104);
             _autoConnect = CardToggle(happ, "Подключать Happ", 12, 36, 322);
@@ -187,6 +195,8 @@ namespace VpnZapretTray
 
         public override void RefreshData()
         {
+            if (_autoRunning) return;
+
             _loading = true;
 
             _autoConnect.SetCheckedSilent(_app.Settings.AutoConnectHapp);
@@ -209,6 +219,8 @@ namespace VpnZapretTray
 
         public void ReloadStrategies()
         {
+            if (_autoRunning) return;
+
             string current = Path.GetFileNameWithoutExtension(_app.Settings.Strategy ?? "");
             _strategy.Text = current.Length > 0 ? current : "Стратегия не выбрана";
             _tip.SetToolTip(_strategy, _strategy.Text);
@@ -341,6 +353,130 @@ namespace VpnZapretTray
             ReloadStrategies();
         }
 
+        private void AutoSelect()
+        {
+            if (_autoRunning) return;
+
+            if (_app.CurrentMode == Mode.Vpn || _app.CurrentMode == Mode.V2rayN)
+            {
+                MessageBox.Show(FindForm(),
+                    "Автоподбор работает только с zapret. Сначала выключите VPN.",
+                    "Автоподбор", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            List<string> strategies = _app.Zapret.ListStrategies();
+            if (strategies.Count == 0)
+            {
+                MessageBox.Show(FindForm(),
+                    "Стратегии zapret не найдены. Проверьте папку в «Компонентах».",
+                    "Автоподбор", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (MessageBox.Show(FindForm(),
+                    "Проверить " + strategies.Count + " стратегий? Это займёт несколько минут " +
+                    "и временно перезапустит zapret.",
+                    "Автоподбор", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+
+            if (!_app.BeginExclusiveAction())
+            {
+                MessageBox.Show(FindForm(), "Сейчас выполняется другая операция. Подождите.",
+                    "Автоподбор", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            _autoRunning = true;
+            _auto.Enabled = false;
+            _strategy.Enabled = false;
+            _hint.ForeColor = Theme.Soft;
+            _hint.Text = "Подготовка…";
+
+            _autoCts = new CancellationTokenSource();
+            CancellationToken token = _autoCts.Token;
+
+            Thread worker = new Thread(delegate()
+            {
+                AutoSelectResult result = null;
+
+                try
+                {
+                    result = ZapretAutoSelector.Run(_app.Settings, _app.Zapret,
+                        delegate(int index, int total, string name, double mbps)
+                        {
+                            try
+                            {
+                                BeginInvoke(new Action(delegate()
+                                {
+                                    if (!_autoRunning) return;
+                                    _strategy.Text = name;
+                                    _hint.Text = index + "/" + total + " · " +
+                                        mbps.ToString("0.0") + " Мбит/с";
+                                }));
+                            }
+                            catch { }
+                        }, token);
+                }
+                catch (Exception ex)
+                {
+                    result = new AutoSelectResult();
+                    result.Error = ex.Message;
+                }
+
+                try
+                {
+                    BeginInvoke(new Action(delegate()
+                    {
+                        _autoRunning = false;
+                        _auto.Enabled = true;
+                        _strategy.Enabled = true;
+
+                        if (_autoCts != null)
+                        {
+                            _autoCts.Dispose();
+                            _autoCts = null;
+                        }
+
+                        _app.EndExclusiveAction();
+                        ReloadStrategies();
+
+                        if (result == null)
+                        {
+                            _hint.ForeColor = Theme.Danger;
+                            _hint.Text = "Автоподбор не завершён.";
+                            return;
+                        }
+
+                        if (result.Success)
+                        {
+                            _hint.ForeColor = Theme.Soft;
+                            _hint.Text = "Лучшая: " + result.Strategy + " · " +
+                                result.Mbps.ToString("0.0") + " Мбит/с";
+
+                            MessageBox.Show(FindForm(),
+                                "Лучшая стратегия: " + result.Strategy + "\n" +
+                                "Скорость: " + result.Mbps.ToString("0.0") + " Мбит/с",
+                                "Автоподбор завершён", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        }
+                        else
+                        {
+                            _hint.ForeColor = Theme.Danger;
+                            _hint.Text = result.Error;
+
+                            MessageBox.Show(FindForm(), result.Error,
+                                "Автоподбор", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        }
+                    }));
+                }
+                catch { }
+            });
+
+            worker.IsBackground = true;
+            worker.Name = "ZapretAutoSelect";
+            worker.Start();
+        }
+
         private void AutoStartChanged(object sender, EventArgs e)
         {
             if (_loading) return;
@@ -365,6 +501,13 @@ namespace VpnZapretTray
         {
             if (disposing)
             {
+                if (_autoCts != null)
+                {
+                    try { _autoCts.Cancel(); } catch { }
+                    _autoCts.Dispose();
+                    _autoCts = null;
+                }
+
                 _tip.Dispose();
                 if (_strategyMenu != null)
                 {

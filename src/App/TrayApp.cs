@@ -115,6 +115,22 @@ namespace VpnZapretTray
             get { return _busy; }
         }
 
+        public bool BeginExclusiveAction()
+        {
+            if (_busy || _exiting) return false;
+
+            _busy = true;
+            _lastError = "";
+            RefreshState();
+            return true;
+        }
+
+        public void EndExclusiveAction()
+        {
+            _busy = false;
+            RefreshState();
+        }
+
         public void SaveSettings()
         {
             _settings.Save();
