@@ -50,6 +50,10 @@ try {
 }
 catch {
     Write-Warning "Не удалось сформировать RELEASE_NOTES.md: $($_.Exception.Message)"
+    $fallback = "## ApexGate $version`r`n`r`n- См. CHANGELOG.md.`r`n`r`n" +
+        "- Репозиторий: https://github.com/ArezWorld/ApexGate`r`n"
+    [IO.File]::WriteAllText($notesPath, $fallback,
+        (New-Object System.Text.UTF8Encoding($false)))
 }
 
 Write-Host "Release: $zip"
