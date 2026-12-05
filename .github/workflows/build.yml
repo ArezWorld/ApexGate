@@ -32,6 +32,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: ApexGate-*.zip
+          body_path: RELEASE_NOTES.md
           prerelease: ${{ contains(github.ref, '-pre') }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

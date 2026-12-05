@@ -15,3 +15,4 @@ tools/dev/*.exe
 *.suo
 bin/
 obj/
+RELEASE_NOTES.md

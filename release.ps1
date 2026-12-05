@@ -18,4 +18,38 @@ if (Test-Path $zip) { Remove-Item $zip -Force }
 
 Compress-Archive -Path (Join-Path $dist "*") -DestinationPath $zip
 
+# Release notes for GitHub Releases (extract the matching CHANGELOG section)
+$notesPath = Join-Path $root "RELEASE_NOTES.md"
+try {
+    $changelog = Get-Content (Join-Path $root "CHANGELOG.md") -Raw -Encoding UTF8
+    $pattern = "(?ms)^##\s+" + [regex]::Escape($version) + "\s*\r?\n(.*?)(?=^##\s+|\Z)"
+    $match = [regex]::Match($changelog, $pattern)
+    $body = if ($match.Success) { $match.Groups[1].Value.Trim() } else { "- См. CHANGELOG.md." }
+
+    $header = @"
+> [!IMPORTANT]
+> ## ❗ ПРИЛОЖЕНИЕ МОЖЕТ СТАРТОВАТЬ В ТРЕЕ
+>
+> Если включён запуск в трее, окно не откроется автоматически. Ищите значок-крыло **ApexGate** в трее Windows; если его не видно — нажмите ^ возле часов. Клик по значку → «Открыть приложение».
+
+## ApexGate $version
+
+"@
+
+    $footer = @"
+
+### Ссылки
+
+- Репозиторий: https://github.com/ArezWorld/ApexGate
+- Все релизы: https://github.com/ArezWorld/ApexGate/releases
+"@
+
+    [IO.File]::WriteAllText($notesPath, $header + $body + $footer,
+        (New-Object System.Text.UTF8Encoding($false)))
+    Write-Host "Release notes: $notesPath"
+}
+catch {
+    Write-Warning "Не удалось сформировать RELEASE_NOTES.md: $($_.Exception.Message)"
+}
+
 Write-Host "Release: $zip"
