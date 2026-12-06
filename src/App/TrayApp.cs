@@ -482,7 +482,7 @@ namespace VpnZapretTray
 
                 try
                 {
-                    _panel.BeginInvoke(new Action(delegate() { ShowPanel(); }));
+                    _panel.BeginInvoke(new Action(delegate() { ShowWindow(); }));
                 }
                 catch { }
             }
