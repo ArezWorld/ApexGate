@@ -130,6 +130,31 @@ namespace VpnZapretTray
             Render();
         }
 
+        /// <summary>
+        /// Показывает док без анимации выезда — нужен, когда карточка раздела
+        /// уже открыта и док обязан быть доступен для закрытия.
+        /// </summary>
+        public void ShowNow()
+        {
+            _slideTarget = 1f;
+            _slide = 1f;
+            ApplySlideLocation();
+
+            if (!Visible)
+            {
+                SetClickThrough(false);
+                Show();
+            }
+
+            SetClickThrough(false);
+
+            Native.SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0,
+                0x0001 | 0x0002 | 0x0010); // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
+
+            _dirty = true;
+            Render();
+        }
+
         public void HideDock()
         {
             _slideTarget = 0f;

@@ -127,7 +127,12 @@ namespace VpnZapretTray
             _anim.Tick += delegate
             {
                 _strip.Step();
-                if (_dock != null) _dock.Step();
+                if (_dock != null)
+                {
+                    _dock.Step();
+                    if (_dockOpen && _sheet.IsOpen && !_dock.IsDockVisible)
+                        ShowDockWindow(true);
+                }
             };
 
             _hoverWatch = new Timer();
@@ -201,6 +206,8 @@ namespace VpnZapretTray
             if (_sheet.IsOpen)
             {
                 _leaveSince = DateTime.MinValue;
+                if (_dockOpen && _dock != null && !_dock.IsDockVisible)
+                    ShowDockWindow(true);
                 return;
             }
 
@@ -279,14 +286,15 @@ namespace VpnZapretTray
                 _zapretVersion, _happVersion, _v2rayVersion, _v2rayIp, _strategy, _app.Ping.LastPing);
         }
 
-        private void ShowDockWindow()
+        private void ShowDockWindow(bool instant = false)
         {
             if (_dock == null) return;
 
             if (_dock.Owner == null) _dock.Owner = this;
 
             UpdateDockPosition();
-            _dock.ShowDock();
+            if (instant) _dock.ShowNow();
+            else _dock.ShowDock();
         }
 
         private void UpdateDockPosition()
@@ -377,6 +385,7 @@ namespace VpnZapretTray
             content.RefreshData();
 
             SetWindowHeight(PanelHeight);
+            ShowDockWindow(true);
 
             if (!wasOpen)
                 AnimateSheet(Ui.S(MenuHeight), false);
@@ -565,6 +574,8 @@ namespace VpnZapretTray
             if (_dock != null)
             {
                 if (!run) _dock.HideNow();
+                else if (_sheet != null && _sheet.IsOpen && _dockOpen && !_dock.IsDockVisible)
+                    ShowDockWindow(true);
             }
         }
 
