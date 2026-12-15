@@ -10,6 +10,7 @@ namespace VpnZapretTray
     public sealed class AutoSelectResult
     {
         public bool Success;
+        public bool Cancelled;
         public string Strategy = "";
         public double Mbps;
         public int Tested;
@@ -58,6 +59,7 @@ namespace VpnZapretTray
                     try
                     {
                         zapret.Enable();
+                        token.ThrowIfCancellationRequested();
                         mbps = Measure(token);
                     }
                     catch (OperationCanceledException)
@@ -113,7 +115,8 @@ namespace VpnZapretTray
             catch (OperationCanceledException)
             {
                 Restore(settings, zapret, original, wasRunning);
-                result.Error = "Автоподбор отменён.";
+                result.Cancelled = true;
+                result.Error = "Подбор остановлен.";
                 return result;
             }
             catch (Exception ex)
@@ -156,6 +159,7 @@ namespace VpnZapretTray
 
                 Stopwatch watch = Stopwatch.StartNew();
 
+                using (token.Register(delegate { try { request.Abort(); } catch { } }))
                 using (WebResponse response = request.GetResponse())
                 using (Stream stream = response.GetResponseStream())
                 {

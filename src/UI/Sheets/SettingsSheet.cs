@@ -49,7 +49,7 @@ namespace VpnZapretTray
             _hint = CardLabel(zapret, "", 12, 74, 322, 16, 12f, false, Theme.Muted);
 
             _auto = CardButton(zapret, "Подбор", 226, 36, 108, 32, ButtonStyle.Normal);
-            _auto.Click += delegate { AutoSelect(); };
+            _auto.Click += delegate { OnAutoClicked(); };
             _tip.SetToolTip(_auto, "Автоматически выбрать самую быструю стратегию zapret");
 
             CardPanel happ = AddCard("Happ", 366, 8, 346, 104);
@@ -353,6 +353,32 @@ namespace VpnZapretTray
             ReloadStrategies();
         }
 
+        private void OnAutoClicked()
+        {
+            if (_autoRunning)
+            {
+                CancelAutoSelect();
+                return;
+            }
+
+            AutoSelect();
+        }
+
+        private void CancelAutoSelect()
+        {
+            if (!_autoRunning) return;
+
+            try
+            {
+                if (_autoCts != null) _autoCts.Cancel();
+            }
+            catch { }
+
+            _auto.Enabled = false;
+            _hint.ForeColor = Theme.Warn;
+            _hint.Text = "Останавливаю…";
+        }
+
         private void AutoSelect()
         {
             if (_autoRunning) return;
@@ -388,7 +414,11 @@ namespace VpnZapretTray
             }
 
             _autoRunning = true;
-            _auto.Enabled = false;
+            _auto.Text = "Стоп";
+            _auto.Style = ButtonStyle.Danger;
+            _auto.Enabled = true;
+            _auto.Invalidate();
+            _tip.SetToolTip(_auto, "Остановить подбор стратегии");
             _strategy.Enabled = false;
             _hint.ForeColor = Theme.Soft;
             _hint.Text = "Подготовка…";
@@ -429,7 +459,12 @@ namespace VpnZapretTray
                     BeginInvoke(new Action(delegate()
                     {
                         _autoRunning = false;
+                        _auto.Text = "Подбор";
+                        _auto.Style = ButtonStyle.Normal;
                         _auto.Enabled = true;
+                        _auto.Invalidate();
+                        _tip.SetToolTip(_auto,
+                            "Автоматически выбрать самую быструю стратегию zapret");
                         _strategy.Enabled = true;
 
                         if (_autoCts != null)
@@ -445,6 +480,13 @@ namespace VpnZapretTray
                         {
                             _hint.ForeColor = Theme.Danger;
                             _hint.Text = "Автоподбор не завершён.";
+                            return;
+                        }
+
+                        if (result.Cancelled)
+                        {
+                            _hint.ForeColor = Theme.Soft;
+                            _hint.Text = "Подбор остановлен.";
                             return;
                         }
 
