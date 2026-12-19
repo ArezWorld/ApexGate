@@ -51,6 +51,7 @@ namespace VpnZapretTray
         private string _v2rayStatus = "—";
         private string _error = "";
         private string _strategy = "";
+        private string _happName = "";
         private string _zapretVersion = "";
         private string _happVersion = "";
         private string _v2rayVersion = "";
@@ -246,6 +247,7 @@ namespace VpnZapretTray
             _error = error ?? "";
             _strategy = Path.GetFileNameWithoutExtension(_app.Settings.Strategy ?? "");
             _v2rayIp = _app.V2rayN.LastExitIp;
+            _happName = _app.Happ.ActiveVpnName();
             if (_sheet != null) _sheet.SetAccent(mode);
 
             if ((DateTime.UtcNow - _versionsAt).TotalSeconds > 30)
@@ -283,7 +285,7 @@ namespace VpnZapretTray
         private void RefreshStrip()
         {
             _strip.SetState(_mode, _busy, _zapretStatus, _happStatus, _v2rayStatus, _error,
-                _zapretVersion, _happVersion, _v2rayVersion, _v2rayIp, _strategy, _app.Ping.LastPing);
+                _zapretVersion, _happVersion, _v2rayVersion, _v2rayIp, _strategy, _happName, _app.Ping.LastPing);
         }
 
         private void ShowDockWindow(bool instant = false)

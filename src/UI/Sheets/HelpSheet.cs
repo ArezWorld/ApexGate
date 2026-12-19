@@ -63,7 +63,7 @@ namespace VpnZapretTray
             Bullet("Запрет — синий, Happ — фиолетовый, v2rayN — янтарный.");
             Bullet("Точка на кнопке: зелёная — сервис реально работает.");
             Bullet("Блик и свечение показывают, что режим активен.");
-            Bullet("Внизу — версии zapret, v2rayN и Happ; у Happ ещё и пинг.");
+            Bullet("Внизу — версии zapret, v2rayN и Happ; у Happ — название активного сервера и пинг.");
             Bullet("Справа — «Свернуть» и «Скрыть в трей». Полный выход — в «Настройках».\n");
 
             Section("Разделы");
@@ -81,6 +81,7 @@ namespace VpnZapretTray
             Bullet("Happ — включить VPN Happ.");
             Bullet("v2rayN — включить VPN v2rayN.");
             Bullet("Открыть приложение — открыть окно ApexGate.");
+            Bullet("Справа у строк «Запрет», «Happ», «v2rayN» — кнопка открыть своё приложение.");
             Bullet("Выключить — снять режим.");
             Bullet("Выход — закрыть приложение; включённые режимы остаются.");
             Bullet("У «Запрет» есть стрелочка: выбор стратегии и «← Назад».\n");
@@ -106,7 +107,7 @@ namespace VpnZapretTray
             Body("v2rayN:\nhttps://github.com/2dust/v2rayN/releases\n");
 
             Selection(8.5f, false, Theme.Dim);
-            _text.AppendText("ApexGate · VPN / Запрет v1.9.1");
+            _text.AppendText("ApexGate · VPN / Запрет v1.9.8");
 
             _text.SelectionStart = 0;
             _text.SelectionLength = 0;

@@ -1,7 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Threading;
 using System.Windows.Forms;
 
 namespace VpnZapretTray
@@ -17,7 +19,6 @@ namespace VpnZapretTray
         private readonly Font _rowFont = Theme.FontPx(14f, false);
         private readonly Font _rowBold = Theme.FontPx(14f, true);
         private readonly Font _pingFont = Theme.FontPx(11f, false);
-        private readonly ToolTip _tip = new ToolTip();
 
         private Mode _mode = Mode.Off;
         private bool _busy;
@@ -26,6 +27,7 @@ namespace VpnZapretTray
         private ContextMenuStrip _strategyMenu;
         private Point _returnLocation;
         private int _hover = -1;
+        private int _openHover = -1;
 
         public DateTime LastHideTime = DateTime.MinValue;
 
@@ -104,8 +106,7 @@ namespace VpnZapretTray
             _mode = mode;
             _busy = busy;
             _error = error ?? "";
-            _serverName = HappManager.LastServerName();
-            _tip.SetToolTip(this, HeaderText());
+            _serverName = _app.Happ.ActiveVpnName();
             Invalidate();
         }
 
@@ -163,6 +164,21 @@ namespace VpnZapretTray
             return 252;
         }
 
+        private static RectangleF OpenAppRect(int rowIndex)
+        {
+            int top = RowTop(rowIndex);
+            return new RectangleF(W - 58f, top + 8f, 24f, 24f);
+        }
+
+        private static int OpenAppRowAt(float x, float y)
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                if (OpenAppRect(i).Contains(x, y)) return i;
+            }
+            return -1;
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
@@ -208,6 +224,21 @@ namespace VpnZapretTray
             DrawItem(g, 5, "Выход", Mode.Off, IconKind.Close);
         }
 
+        private void DrawOpenAppButton(Graphics g, int rowIndex, bool hover)
+        {
+            RectangleF rect = OpenAppRect(rowIndex);
+
+            using (SolidBrush fill = new SolidBrush(hover ? Theme.CardHover : Theme.Card))
+                Theme.FillRound(g, fill, rect, Theme.RadiusCard);
+
+            using (Pen border = new Pen(hover ? Theme.Border : Theme.BorderSoft, 1f))
+                Theme.DrawRound(g, border, rect, Theme.RadiusCard);
+
+            Icons.Draw(g, IconKind.External,
+                new RectangleF(rect.X + 5f, rect.Y + 5f, 14f, 14f),
+                hover ? Theme.Text : Theme.Muted, 1.4f);
+        }
+
         private void DrawItem(Graphics g, int index, string text, Mode accentMode, IconKind icon)
         {
             int top = RowTop(index);
@@ -247,16 +278,19 @@ namespace VpnZapretTray
             if (index == 0)
                 Theme.Chevron(g, W - 24f, top + RowH / 2f, hover ? Theme.Text : Theme.Muted, false, 4.5f);
 
+            if (index < 3)
+                DrawOpenAppButton(g, index, _openHover == index);
+
             if (index == 1 && _mode == Mode.Vpn && _app.Ping.LastPing > 0)
             {
                 Theme.DrawText(g, _app.Ping.LastPing + " мс", _pingFont, Theme.Muted,
-                    new RectangleF(W - 112, top, 88, RowH), StringAlignment.Far, StringAlignment.Center);
+                    new RectangleF(W - 124, top, 60, RowH), StringAlignment.Far, StringAlignment.Center);
             }
 
             if (index == 2 && _mode == Mode.V2rayN && _app.V2rayN.LastExitIp.Length > 0)
             {
                 Theme.DrawText(g, _app.V2rayN.LastExitIp, _pingFont, Theme.Muted,
-                    new RectangleF(W - 132, top, 108, RowH), StringAlignment.Far, StringAlignment.Center);
+                    new RectangleF(W - 154, top, 90, RowH), StringAlignment.Far, StringAlignment.Center);
             }
 
             if (active)
@@ -349,6 +383,49 @@ namespace VpnZapretTray
             return -1;
         }
 
+        private void OpenExternalApp(int row)
+        {
+            string title = row == 0 ? "Запрет" : (row == 1 ? "Happ" : "v2rayN");
+
+            Thread thread = new Thread(delegate()
+            {
+                try
+                {
+                    if (row == 0) OpenZapretServiceBat();
+                    else if (row == 1) _app.Happ.OpenOnly();
+                    else _app.V2rayN.OpenOnly();
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn(title + ": не удалось открыть приложение из трея: " + ex.Message);
+                    try
+                    {
+                        BeginInvoke(new Action(delegate()
+                        {
+                            MessageBox.Show(FindForm(), ex.Message, title,
+                                MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        }));
+                    }
+                    catch { }
+                }
+            });
+
+            thread.IsBackground = true;
+            thread.Start();
+        }
+
+        private void OpenZapretServiceBat()
+        {
+            string bat = _app.Zapret.ServiceBatPath;
+            if (string.IsNullOrEmpty(bat) || !File.Exists(bat))
+                throw new Exception("Файл service.bat не найден. Проверьте путь к папке запрета.");
+
+            ProcessStartInfo info = new ProcessStartInfo(bat);
+            info.WorkingDirectory = Path.GetDirectoryName(bat);
+            info.UseShellExecute = true;
+            Process.Start(info);
+        }
+
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
@@ -356,10 +433,12 @@ namespace VpnZapretTray
             float x = e.X / Ui.Scale;
             float y = e.Y / Ui.Scale;
             int hover = HitTest(x, y);
+            int openHover = OpenAppRowAt(x, y);
 
-            if (hover != _hover)
+            if (hover != _hover || openHover != _openHover)
             {
                 _hover = hover;
+                _openHover = openHover;
                 Cursor = hover >= 0 ? Cursors.Hand : Cursors.Default;
                 Invalidate();
             }
@@ -368,9 +447,10 @@ namespace VpnZapretTray
         protected override void OnMouseLeave(EventArgs e)
         {
             base.OnMouseLeave(e);
-            if (_hover != -1)
+            if (_hover != -1 || _openHover != -1)
             {
                 _hover = -1;
+                _openHover = -1;
                 Cursor = Cursors.Default;
                 Invalidate();
             }
@@ -380,13 +460,23 @@ namespace VpnZapretTray
         {
             base.OnMouseUp(e);
             if (e.Button != MouseButtons.Left) return;
-            if (_busy) return;
 
             float logicalX = e.X / Ui.Scale;
-            int index = HitTest(logicalX, e.Y / Ui.Scale);
+            float logicalY = e.Y / Ui.Scale;
+            int openRow = OpenAppRowAt(logicalX, logicalY);
+            if (openRow >= 0)
+            {
+                Hide();
+                OpenExternalApp(openRow);
+                return;
+            }
+
+            int index = HitTest(logicalX, logicalY);
             if (index < 0) return;
 
-            if (index == 0 && logicalX >= W - 50)
+            if (_busy) return;
+
+            if (index == 0 && logicalX >= W - 34)
             {
                 ShowStrategyMenu(RowTop(0));
                 return;
@@ -429,7 +519,6 @@ namespace VpnZapretTray
                 _rowFont.Dispose();
                 _rowBold.Dispose();
                 _pingFont.Dispose();
-                _tip.Dispose();
                 if (_strategyMenu != null) _strategyMenu.Dispose();
             }
             base.Dispose(disposing);

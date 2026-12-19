@@ -331,6 +331,13 @@ namespace VpnZapretTray
                         _notify.ShowBalloonTip(2000, "v2rayN", "Подключено · " + _v2ray.LastExitIp,
                             ToolTipIcon.Info);
                     }
+                    else if (mode == Mode.Vpn)
+                    {
+                        string happName = _happ.ActiveVpnName();
+                        _notify.ShowBalloonTip(2000, "Happ",
+                            happName.Length > 0 ? "Подключено · " + Shorten(happName, 40) : "Готово",
+                            ToolTipIcon.Info);
+                    }
                     else
                     {
                         _notify.ShowBalloonTip(2000, ModeInfo.Name(mode), "Готово", ToolTipIcon.Info);
@@ -401,7 +408,12 @@ namespace VpnZapretTray
             catch { }
 
             string tip = "VPN/Запрет: " + ModeInfo.Short(_mode);
-            if (_mode == Mode.Vpn && _ping.LastPing > 0) tip += " · " + _ping.LastPing + " мс";
+            if (_mode == Mode.Vpn)
+            {
+                string happName = _happ.ActiveVpnName();
+                if (happName.Length > 0) tip += " · " + happName;
+                if (_ping.LastPing > 0) tip += " · " + _ping.LastPing + " мс";
+            }
             if (_mode == Mode.V2rayN && _v2ray.LastExitIp.Length > 0) tip += " · " + _v2ray.LastExitIp;
             if (_busy) tip = "Переключаю…";
             _notify.Text = Shorten(tip, 63);

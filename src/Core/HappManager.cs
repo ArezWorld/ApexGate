@@ -34,15 +34,37 @@ namespace VpnZapretTray
 
         public static string LastServerName()
         {
+            return ReadPreference("lastServerName");
+        }
+
+        public static string LastServerHost()
+        {
+            return ReadPreference("lastServerHost");
+        }
+
+        private static string ReadPreference(string name)
+        {
             try
             {
                 using (RegistryKey key = Registry.CurrentUser.OpenSubKey(HappPreferences))
                 {
                     if (key == null) return "";
-                    return (key.GetValue("lastServerName") as string) ?? "";
+                    string value = (key.GetValue(name) as string) ?? "";
+                    return value.Trim();
                 }
             }
             catch { return ""; }
+        }
+
+        /// <summary>
+        /// Название профиля (сервера), выбранного в Happ для текущего подключения.
+        /// Если Happ не сохранил название, используется адрес сервера.
+        /// </summary>
+        public string ActiveVpnName()
+        {
+            string name = LastServerName();
+            if (name.Length > 0) return name;
+            return LastServerHost();
         }
 
         public string ResolvePath()

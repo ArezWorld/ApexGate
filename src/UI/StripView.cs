@@ -49,6 +49,7 @@ namespace VpnZapretTray
         private string _v2rayVersion = "";
         private string _v2rayIp = "";
         private string _strategy = "";
+        private string _happName = "";
         private string _error = "";
         private int _ping;
         private float _phase;
@@ -89,7 +90,7 @@ namespace VpnZapretTray
 
         public void SetState(Mode mode, bool busy, string zapretStatus, string happStatus,
             string v2rayStatus, string error, string zapretVersion, string happVersion,
-            string v2rayVersion, string v2rayIp, string strategy, int ping)
+            string v2rayVersion, string v2rayIp, string strategy, string happName, int ping)
         {
             _value = mode;
             _busy = busy;
@@ -104,6 +105,7 @@ namespace VpnZapretTray
             _v2rayVersion = v2rayVersion ?? "";
             _v2rayIp = v2rayIp ?? "";
             _strategy = strategy ?? "";
+            _happName = happName ?? "";
             _ping = ping;
 
             Invalidate();
@@ -289,6 +291,8 @@ namespace VpnZapretTray
             if (_v2rayIp.Length > 0) mid += " · " + _v2rayIp;
 
             string right = "Happ " + (_happVersion.Length > 0 ? "v" + _happVersion : "—");
+            if (_value == Mode.Vpn && _happName.Length > 0)
+                right += " · " + ClampName(_happName, 24);
             if (_value == Mode.Vpn && _ping > 0) right += " · " + _ping + " мс";
 
             Color leftColor = _error.Length > 0 ? Theme.Danger : Theme.Soft;
@@ -298,6 +302,14 @@ namespace VpnZapretTray
                 left, leftColor,
                 mid, _value == Mode.V2rayN ? Theme.Soft : Theme.Muted,
                 right, _zapretOn, _v2rayOn, _happOn, _phase);
+        }
+
+        private static string ClampName(string text, int max)
+        {
+            if (string.IsNullOrEmpty(text)) return "";
+            text = text.Trim();
+            if (text.Length <= max) return text;
+            return text.Substring(0, max - 1).TrimEnd() + "…";
         }
 
         private int IndexAt(Point point)
